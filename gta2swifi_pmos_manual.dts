@@ -1,0 +1,972 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Samsung Galaxy Tab A 8.0 (2017) - SM-T380 (gta2swifi)
+ * PostmarketOS Mainline Device Tree
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/gpio/gpio.h>
+#include "msm8917.dtsi"
+#include "pm8937.dtsi"
+
+/ {
+	    model = "Samsung Galaxy Tab A 8.0 (2017)";
+	
+	compatible = "samsung,gta2swifi", "qcom,msm8917";
+	
+	qcom,msm-id = <307 0>;
+	qcom,board-id = <0x08 0x02>; 
+
+	aliases {
+		serial0 = &blsp1_uart2;
+        sdhc1 = &sdhc_1;
+        sdhc2 = &sdhc_2;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+		
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		                framebuffer0: framebuffer@a80006a8 {
+		                        compatible = "simple-framebuffer";
+		                        reg = <0x00 0xa80006a8 0x00 0x3ff958>;
+		                        width = <800>;
+		                        height = <1280>;
+		                        stride = <2400>;
+		                        format = "g8b8r8";
+		                        memory-region = <&splash_region>;
+		                };	};
+
+	reserved-memory {
+		#address-cells = <0x02>;
+		#size-cells = <0x02>;
+		ranges;
+
+		other_ext_region@86100000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x86100000 0x00 0x200000>;
+		};
+
+		/* smem gap @ 86300000 (1MB) - Protected by soc smem node */
+
+		other_ext_region_post@86400000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x86400000 0x00 0x400000>;
+		};
+
+		ramoops@af980000 {
+			compatible = "ramoops";
+			reg = <0x00 0xaf980000 0x00 0x80000>;
+			record-size = <0x20000>;
+			console-size = <0x20000>;
+			no-map;
+		};
+
+		tzapp_region@84500000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x84500000 0x00 0xb00000>;
+		};
+
+		modem_region@86800000 {
+			compatible = "removed-dma-pool";
+			no-map-fixup;
+			reg = <0x00 0x86800000 0x00 0x5a00000>;
+		};
+
+		adsp_fw_region@8c200000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x8c200000 0x00 0x1800000>;
+		};
+
+		wcnss_fw_region@8da00000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x8da00000 0x00 0x700000>;
+		};
+
+		venus_region@8fc00000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x8fc00000 0x00 0x400000>;
+		};
+
+		secure_region {
+			compatible = "shared-dma-pool";
+			reusable;
+			alignment = <0x00 0x400000>;
+			size = <0x00 0x7000000>;
+		};
+
+		/* Disabled due to memory danger zone concerns
+		qseecom_region {
+			compatible = "shared-dma-pool";
+			reusable;
+			alignment = <0x00 0x400000>;
+			size = <0x00 0x1000000>;
+		};
+		*/
+
+		adsp_region {
+			compatible = "shared-dma-pool";
+			reusable;
+			alignment = <0x00 0x400000>;
+			size = <0x00 0x400000>;
+		};
+
+		splash_reserved: splash_reserved@a8000000 {
+			reg = <0x00 0xa8000000 0x00 0x1000>;
+			no-map;
+		};
+
+		splash_region: splash_region@a8001000 {
+			reg = <0x00 0xa8001000 0x00 0x400000>;
+			iommu-addresses = <&apps_iommu 0x15 0x00 0xa8001000 0x00 0x400000>;
+			no-map;
+		};
+
+		/* Disabled due to memory danger zone concerns
+		ss_plog@85c00000 {
+			compatible = "ss_plog";
+			no-map;
+			reg = <0x00 0x85c00000 0x00 0x400000>;
+		};
+		*/
+
+		lk_region@8f600000 {
+			no-map;
+			reg = <0x00 0x8f600000 0x00 0x300000>;
+		};
+
+		modem_shared_mem_region@93000000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x93000000 0x00 0x6000000>;
+		};
+
+		/* The Great Shield: Protects the remainder of the Danger Zone (0x85a00000 - 0xaf980000) */
+		danger_zone_shield@99000000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x99000000 0x00 0x16980000>;
+		};
+	};
+
+	tlmm94_vreg: tlmm94_vreg {
+		compatible = "regulator-fixed";
+		regulator-name = "tlmm94_vreg";
+		gpio = <&tlmm 94 0>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	pericom_en: pericom_en {
+		compatible = "regulator-fixed";
+		regulator-name = "pericom_en";
+		gpio = <&tlmm 131 1>; /* GPIO_ACTIVE_LOW */
+		enable-active-low;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	usb_hub_en: usb_hub_en {
+		compatible = "regulator-fixed";
+		regulator-name = "usb_hub_en";
+		gpio = <&tlmm 100 0>; /* GPIO_ACTIVE_HIGH */
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	eldo2: eldo2 {
+		compatible = "regulator-fixed";
+		regulator-name = "eldo2";
+		gpio = <&pm8937_gpios 7 0>;
+		regulator-min-microvolt = <2900000>;
+		regulator-max-microvolt = <2900000>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	tsp_io: tsp_io {
+		compatible = "regulator-fixed";
+		regulator-name = "tsp_io";
+		gpio = <&tlmm 91 0>;
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	tsp_avdd: tsp_avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "tsp_avdd";
+		gpio = <&tlmm 92 0>;
+		regulator-min-microvolt = <3000000>;
+		regulator-max-microvolt = <3000000>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	psci {
+		compatible = "arm,psci-1.0";
+		method = "smc";
+	};
+
+	i2c_11: i2c-11 {
+		cell-index = <0x0b>;
+		compatible = "i2c-gpio";
+		gpios = <&tlmm 0x06 0x00 &tlmm 0x07 0x00>;
+		i2c-gpio,delay-us = <0x02>;
+		#address-cells = <0x01>;
+		#size-cells = <0x00>;
+
+		sm5703-fuelgauge@71 {
+			status = "okay";
+			compatible = "sm5703-fuelgauge,i2c";
+			reg = <0x71>;
+			interrupt-parent = <&tlmm>;
+			pinctrl-names = "default";
+			fuelgauge,fuel_int = <&tlmm 0x3f 0x01>;
+			fuelgauge,fuel_alert_soc = <0x01>;
+			fuelgauge,capacity_max = <0x3e8>;
+			fuelgauge,capacity_max_margin = <0x46>;
+			fuelgauge,capacity_min = <0x00>;
+			fuelgauge,capacity_full = <0x1388>;
+			fuelgauge,capacity_calculation_type = <0x1f>;
+		};
+	};
+
+	sec-debug {
+		crash_key {
+			keys = <0x72 0x74 0x74>;
+			size-keys = <0x03>;
+			timeout = <0x3e8>;
+			function = "keycrash";
+		};
+	};
+
+	input_booster {
+		status = "okay";
+		compatible = "input_booster";
+		#address-cells = <0x01>;
+		#size-cells = <0x00>;
+		booster_key_1 {
+			input_booster,label = "KEY";
+			input_booster,type = <0x00>;
+			input_booster,levels = <0x01>;
+			input_booster,cpu_freqs = <0x10b300>;
+			input_booster,hmp_boost = <0x01>;
+			input_booster,bimc_freqs = <0x00>;
+			input_booster,head_times = <0x1f4>;
+			input_booster,tail_times = <0x1f4>;
+		};
+		booster_key_2 {
+			input_booster,label = "TOUCHKEY";
+			input_booster,type = <0x01>;
+			input_booster,levels = <0x01>;
+			input_booster,cpu_freqs = <0x10b300>;
+			input_booster,hmp_boost = <0x00>;
+			input_booster,bimc_freqs = <0x00>;
+			input_booster,head_times = <0x00>;
+			input_booster,tail_times = <0x1f4>;
+		};
+		booster_key_3 {
+			input_booster,label = "TOUCH";
+			input_booster,type = <0x02>;
+			input_booster,levels = <0x01 0x02 0x03>;
+			input_booster,cpu_freqs = <0x130b00 0x130b00 0x10b300>;
+			input_booster,hmp_boost = <0x01 0x01 0x00>;
+			input_booster,bimc_freqs = <0x00 0x00 0x00>;
+			input_booster,head_times = <0xc8 0xc8 0x00>;
+			input_booster,tail_times = <0x00 0x00 0x12c>;
+		};
+		booster_key_4 {
+			input_booster,label = "MULTITOUCH";
+			input_booster,type = <0x03>;
+			input_booster,levels = <0x01 0x02>;
+			input_booster,cpu_freqs = <0x1560a8 0x130b00>;
+			input_booster,hmp_boost = <0x01 0x01>;
+			input_booster,bimc_freqs = <0x00 0x00>;
+			input_booster,head_times = <0x12c 0x00>;
+			input_booster,tail_times = <0x00 0x2bc>;
+		};
+		booster_key_6 {
+			input_booster,label = "MOUSE";
+			input_booster,type = <0x05>;
+			input_booster,levels = <0x01 0x02>;
+			input_booster,cpu_freqs = <0x130b00 0x10b300>;
+			input_booster,hmp_boost = <0x01 0x00>;
+			input_booster,bimc_freqs = <0x00 0x00>;
+			input_booster,head_times = <0xc8 0x00>;
+			input_booster,tail_times = <0x00 0x12c>;
+		};
+		booster_key_7 {
+			input_booster,label = "MOUSE WHEEL";
+			input_booster,type = <0x06>;
+			input_booster,levels = <0x01 0x02>;
+			input_booster,cpu_freqs = <0x130b00 0x00>;
+			input_booster,hmp_boost = <0x01 0x00>;
+			input_booster,bimc_freqs = <0x00 0x00>;
+			input_booster,head_times = <0xc8 0x00>;
+			input_booster,tail_times = <0x00 0x00>;
+		};
+		booster_key_8 {
+			input_booster,label = "PEN HOVER";
+			input_booster,type = <0x07>;
+			input_booster,levels = <0x01 0x02>;
+			input_booster,cpu_freqs = <0x130b00 0x10b300>;
+			input_booster,hmp_boost = <0x01 0x00>;
+			input_booster,bimc_freqs = <0x00 0x00>;
+			input_booster,head_times = <0xc8 0x00>;
+			input_booster,tail_times = <0x00 0x12c>;
+		};
+	};
+
+	firmware {
+		android {
+			compatible = "android,firmware";
+			fstab {
+				compatible = "android,fstab";
+				vendor {
+					compatible = "android,vendor";
+					dev = "/dev/block/platform/soc/7824900.sdhci/by-name/vendor";
+					type = "ext4";
+					mnt_flags = "ro,barrier=1,discard";
+					fsmgr_flags = "wait,verify";
+					status = "disabled";
+				};
+				system {
+					compatible = "android,system";
+					dev = "/dev/block/platform/soc/7824900.sdhci/by-name/system";
+					type = "ext4";
+					mnt_flags = "ro,barrier=1,discard";
+					fsmgr_flags = "wait,verify";
+					status = "ok";
+				};
+			};
+		};
+	};
+
+	i2c_8: i2c-8 {
+		cell-index = <0x08>;
+		compatible = "i2c-gpio";
+		gpios = <&tlmm 16 0 &tlmm 17 0>;
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		muic: muic@25 {
+			compatible = "siliconmitus,sm5703-muic";
+			reg = <0x25>;
+			interrupt-parent = <&tlmm>;
+			interrupts = <28 IRQ_TYPE_EDGE_FALLING>;
+			switch-gpios = <&tlmm 40 0>;
+		};
+	};
+
+	battery {
+		status = "okay";
+		compatible = "samsung,sec-battery";
+		battery,vendor = "SDI SDI";
+		battery,charger_name = "sm5703-charger";
+		battery,fuelgauge_name = "sm5703-fuelgauge";
+		battery,technology = <0x02>;
+		battery,chip_vendor = "QCOM";
+		battery,temp_adc_type = <0x01>;
+		battery,chg_temp_check = <0x00>;
+		battery,polling_time = <0x0a 0x1e 0x1e 0x1e 0xe10>;
+		battery,temp_table_adc = <0x658d 0x665a 0x674f 0x6882 0x69e1 0x6b81 0x6d82 0x6fbd 0x724f 0x7536 0x785f 0x7c2b 0x7fe7 0x83e7 0x8832 0x8c57 0x906e 0x9421 0x979f 0x9a92 0x9d3f 0x9f76 0xa13a>;
+		battery,temp_table_data = <0x384 0x352 0x320 0x2ee 0x2bc 0x28a 0x258 0x226 0x1f4 0x1c2 0x190 0x15e 0x12c 0xfa 0xc8 0x96 0x64 0x32 0x00 0xffffffce 0xffffff9c 0xffffff6a 0xffffff38>;
+		battery,chg_temp_table_adc = <0x6590 0x6753 0x6898 0x6a1b 0x6bdb 0x6dd8 0x6eb7 0x6f52 0x7035 0x7128 0x7227 0x7323 0x7348 0x7497 0x75dc 0x7983 0x7d1f 0x80e7 0x852c 0x890b 0x8d55 0x912e 0x94c8 0x9713 0x9a43 0x9ca7 0x9f38 0xa131>;
+		battery,chg_temp_table_data = <0x384 0x320 0x2ee 0x2bc 0x28a 0x258 0x244 0x23a 0x226 0x212 0x1fe 0x1f4 0x1ea 0x1d6 0x1c2 0x190 0x15e 0x12c 0xfa 0xc8 0x96 0x64 0x32 0x00 0xffffffce 0xffffff9c 0xffffff6a 0xffffff38>;
+		battery,input_current_limit = <0x708 0x1f4 0x1f4 0x708 0x1f4 0x384 0x3e8 0x1f4 0x1f4 0x3e8 0x334 0x708 0x708 0x1f4 0x3e8 0x12c 0x2bc 0x3e8 0x3e8 0x12c 0x50 0x1f4 0x708 0x3e8 0x708 0x3e8 0x384 0x334 0x334 0x1f4 0x3e8 0x3e8 0x334 0x334 0x334 0x334 0x334 0x334 0x1f4 0x708 0x708 0x1f4>;
+		battery,fast_charging_current = <0x834 0x00 0x1f4 0x834 0x1f4 0x4b0 0x3e8 0x1f4 0x00 0x4b0 0x3e8 0x834 0x834 0x00 0x514 0x12c 0x2bc 0x514 0x5dc 0x12c 0x50 0x00 0x834 0x3e8 0x834 0x578 0x4b0 0x3e8 0x3e8 0x00 0x00 0x3e8 0x3e8 0x3e8 0x3e8 0x3e8 0x3e8 0x3e8 0x1f4 0x1f4 0x834 0x1f4>;
+		battery,full_check_current_1st = <0x15e 0x00 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x00 0x15e 0x15e 0x15e 0x15e 0x00 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x00 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x00 0x00 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e>;
+		battery,full_check_current_2nd = <0xfa 0x00 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0x00 0xfa 0xfa 0xfa 0xfa 0x00 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0x00 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0x00 0x00 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa>;
+		battery,adc_check_count = <0x05>;
+		battery,cable_check_type = <0x04>;
+		battery,cable_source_type = <0x03>;
+		battery,event_waiting_time = <0x258>;
+		battery,polling_type = <0x01>;
+		battery,monitor_initial_count = <0x03>;
+		battery,battery_check_type = <0x00>;
+		battery,check_count = <0x00>;
+		battery,check_adc_max = <0x5a0>;
+		battery,check_adc_min = <0x00>;
+		battery,ovp_uvlo_check_type = <0x03>;
+		battery,thermal_source = <0x02>;
+		battery,chg_thermal_source = <0x00>;
+		battery,mux_channel = <0x04>;
+		battery,temp_check_type = <0x02>;
+		battery,temp_check_count = <0x01>;
+		battery,temp_highlimit_threshold_event = <0x320>;
+		battery,temp_highlimit_recovery_event = <0x2ee>;
+		battery,temp_high_threshold_event = <0x1f4>;
+		battery,temp_high_recovery_event = <0x1c2>;
+		battery,temp_low_threshold_event = <0x00>;
+		battery,temp_low_recovery_event = <0x32>;
+		battery,temp_highlimit_threshold_normal = <0x320>;
+		battery,temp_highlimit_recovery_normal = <0x2ee>;
+		battery,temp_high_threshold_normal = <0x1f4>;
+		battery,temp_high_recovery_normal = <0x1c2>;
+		battery,temp_low_threshold_normal = <0x00>;
+		battery,temp_low_recovery_normal = <0x32>;
+		battery,temp_highlimit_threshold_lpm = <0x320>;
+		battery,temp_highlimit_recovery_lpm = <0x2ee>;
+		battery,temp_high_threshold_lpm = <0x1f4>;
+		battery,temp_high_recovery_lpm = <0x1c2>;
+		battery,temp_low_threshold_lpm = <0x00>;
+		battery,temp_low_recovery_lpm = <0x32>;
+		battery,full_check_type = <0x02>;
+		battery,full_check_type_2nd = <0x02>;
+		battery,full_check_count = <0x01>;
+		battery,chg_gpio_full_check = <0x00>;
+		battery,chg_polarity_full_check = <0x01>;
+		battery,chg_high_temp_1st = <0x1d1>;
+		battery,chg_high_temp_2nd = <0x1d1>;
+		battery,chg_high_temp_recovery = <0x1c7>;
+		battery,chg_charging_limit_current = <0x578>;
+		battery,chg_charging_limit_current_2nd = <0x578>;
+		battery,chg_skip_check_capacity = <0x0a>;
+		battery,chg_skip_check_time = <0x258>;
+		battery,full_condition_type = <0x0d>;
+		battery,full_condition_soc = <0x5d>;
+		battery,full_condition_vcell = <0x1068>;
+		battery,recharge_check_count = <0x01>;
+		battery,recharge_condition_type = <0x04>;
+		battery,recharge_condition_soc = <0x62>;
+		battery,recharge_condition_vcell = <0x1086>;
+		battery,charging_total_time = <0x8ca0>;
+		battery,recharging_total_time = <0x1518>;
+		battery,charging_reset_time = <0x00>;
+		battery,standard_curr = <0x75b>;
+		battery,expired_time = <0x43f8>;
+		battery,recharging_expired_time = <0x1518>;
+		battery,battery_full_capacity = <0x1388>;
+		battery,chg_float_voltage = <0x10cc>;
+		battery,swelling_high_temp_block = <0x19a>;
+		battery,swelling_high_temp_recov = <0x186>;
+		battery,swelling_low_temp_block_1st = <0x96>;
+		battery,swelling_low_temp_recov_1st = <0xc8>;
+		battery,swelling_low_temp_block_2nd = <0x32>;
+		battery,swelling_low_temp_recov_2nd = <0x64>;
+		battery,swelling_low_temp_current = <0x41a>;
+		battery,swelling_low_temp_topoff = <0xfa>;
+		battery,swelling_high_temp_current = <0x60e>;
+		battery,swelling_high_temp_topoff = <0xfa>;
+		battery,swelling_drop_float_voltage = <0x1018>;
+		battery,swelling_high_rechg_voltage = <0xf6e>;
+		battery,swelling_low_rechg_voltage = <0xf6e>;
+		battery,siop_event_check_type = <0x01>;
+		battery,siop_call_cv_current = <0x1f4>;
+		battery,siop_call_cc_current = <0x1f4>;
+		battery,siop_input_limit_current = <0x4e2>;
+		battery,siop_charging_limit_current = <0x4e2>;
+		battery,step_charging_type = <0x00>;
+		battery,step_charging_condtion = <0x1004 0x1130>;
+		battery,step_charging_current = <0x834 0x834>;
+		battery,max_input_voltage = <0x1388>;
+		battery,max_input_current = <0x834>;
+		battery,normal_charging_total_time = <0x11940>;
+		battery,usb_charging_total_time = <0x11940>;
+		battery,age_data = <0x00 0x10cc 0x1086 0x1068 0x5d 0xc8 0x10b8 0x1072 0x1054 0x5c 0xfa 0x10a4 0x105e 0x1040 0x5b 0x12c 0x1090 0x104a 0x102c 0x5a 0x3e8 0x105e 0x1018 0xffa 0x59>;
+		battery,cisd_max_voltage_thr = <0x10fe>;
+		battery,full_chg_current_margin = <0xfffffff6>;
+		battery,pre_afc_input_current = <0x708>;
+		battery,pre_afc_work_delay = <0x00>;
+		qcom,sec-battery-vadc = <0x104>;
+	};
+
+	battery_params {
+		battery,id = <0x00>;
+		battery0,battery_type = <0x10cc>;
+		battery0,battery_table0 = <0x1400 0x1b85 0x1d1d 0x1d7d 0x1da0 0x1de7 0x1e30 0x1e88 0x1eca 0x1f0a 0x1f7e 0x1fce 0x2093 0x210d 0x2202 0x2400>;
+		battery0,battery_table1 = <0x1400 0x1b85 0x1d1d 0x1d7d 0x1da0 0x1de7 0x1e30 0x1e88 0x1eca 0x1f0a 0x1f7e 0x1fce 0x2093 0x210d 0x2202 0x2400>;
+		battery0,battery_table2 = <0x00 0x57 0x18a 0x28a 0x58a 0x78a 0xb8a 0x118a 0x148a 0x168a 0x188a 0x1b8a 0x1e8a 0x218a 0x25f0 0x2604>;
+		battery0,temp_std = <0x19>;
+		battery0,temp_offset = <0x0a>;
+		battery0,temp_offset_cal = <0x01>;
+		battery0,rce_value = <0x749 0x580 0x371>;
+		battery0,dtcd_value = <0x01>;
+		battery0,rs_value = <0x9b 0x147 0x3800 0x7a>;
+		battery0,vit_period = <0x3506>;
+		battery0,mix_value = <0x403 0x04>;
+		battery0,topoff_soc = <0x00 0x05>;
+		battery0,tem_poff = <0xd48 0x64 0xcf8 0x64>;
+		battery0,charge_offset_cal = <0x03>;
+		battery0,volt_cal = <0x809e>;
+		battery0,curr_cal = <0x7585>;
+		battery0,ext_temp_cal = <0x00 0x0a 0x01 0x01 0x01 0x07 0x01 0x01>;
+		battery0,v_alarm = <0xc1c>;
+		battery0,v_max_table = <0x2202 0x21da 0x21b1 0x2188 0x2123>;
+		battery0,q_max_table = <0x25f0 0x2536 0x247c 0x23c2 0x21f0>;
+		battery0,data_ver = <0x04>;
+	};
+
+	sm5703-charger {
+		status = "disable";
+		compatible = "siliconmitus,sm5703-charger";
+		battery,charger_name = "sm5703-charger";
+		battery,chg_gpio_en = <&tlmm 0x81 0x00>;
+		battery,chg_polarity_en = <0x00>;
+		battery,chg_gpio_status = <0x00>;
+		battery,chg_polarity_status = <0x00>;
+		battery,chg_float_voltage = <0x10cc>;
+	};
+
+	mux_sel {
+		compatible = "samsung,sec-mux-sel";
+		mux_sel,mux_sel_1_en;
+		mux_sel,mux_sel_1 = <0x133 0x08 0x00>;
+		mux_sel,mux_sel_1_type = <0x14>;
+		mux_sel,mux_sel_1_mpp = <0x04>;
+		mux_sel,mux_sel_1_low = <0x04>;
+	};
+
+	/* Samsung Security Node */
+	soc {
+		sec_smem {
+			compatible = "samsung,sec-smem";
+			status = "okay";
+		};
+	};
+};
+
+&blsp1_uart2 {
+	status = "okay";
+};
+
+&blsp1_i2c3 {
+        status = "okay";
+        clock-frequency = <400000>;
+        pinctrl-names = "default";
+        pinctrl-0 = <&blsp1_i2c3_default>;
+
+        touchscreen@49 {		compatible = "st,stmfts";
+		reg = <0x49>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <65 IRQ_TYPE_LEVEL_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&tsp_int_default>;
+		vdd-supply = <&tsp_io>;
+		avdd-supply = <&tsp_avdd>;
+		reset-gpios = <&tlmm 64 GPIO_ACTIVE_LOW>;
+		touchscreen-size-x = <1600>;
+		touchscreen-size-y = <2560>;
+	};
+};
+
+&tlmm {
+	tsp_int_default: tsp-int-default-state {
+		pins = "gpio65", "gpio64";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	sdc1_default: sdc1-default-state {
+		clk-pins {
+			pins = "sdc1_clk";
+			function = "sdc1";
+			bias-disable;
+			drive-strength = <16>;
+		};
+
+		cmd-pins {
+			pins = "sdc1_cmd";
+			function = "sdc1";
+			bias-pull-up;
+			drive-strength = <10>;
+		};
+
+		data-pins {
+			pins = "sdc1_data";
+			function = "sdc1";
+			bias-pull-up;
+			drive-strength = <10>;
+		};
+
+		rclk-pins {
+			pins = "sdc1_rclk";
+			function = "sdc1";
+			bias-pull-down;
+		};
+	};
+
+	sdc1_sleep: sdc1-sleep-state {
+		clk-pins {
+			pins = "sdc1_clk";
+			function = "sdc1";
+			bias-disable;
+			drive-strength = <2>;
+		};
+
+		cmd-pins {
+			pins = "sdc1_cmd";
+			function = "sdc1";
+			bias-pull-up;
+			drive-strength = <2>;
+		};
+
+		data-pins {
+			pins = "sdc1_data";
+			function = "sdc1";
+			bias-pull-up;
+			drive-strength = <2>;
+		};
+
+		rclk-pins {
+			pins = "sdc1_rclk";
+			function = "sdc1";
+			bias-pull-down;
+		};
+	};
+
+	sdc2_default: sdc2-default-state {
+		clk-pins {
+			pins = "sdc2_clk";
+			function = "sdc2";
+			bias-disable;
+			drive-strength = <16>;
+		};
+
+		cmd-pins {
+			pins = "sdc2_cmd";
+			function = "sdc2";
+			bias-pull-up;
+			drive-strength = <10>;
+		};
+
+		data-pins {
+			pins = "sdc2_data";
+			function = "sdc2";
+			bias-pull-up;
+			drive-strength = <10>;
+		};
+	};
+
+	sdc2_sleep: sdc2-sleep-state {
+		clk-pins {
+			pins = "sdc2_clk";
+			function = "sdc2";
+			bias-disable;
+			drive-strength = <2>;
+		};
+
+		cmd-pins {
+			pins = "sdc2_cmd";
+			function = "sdc2";
+			bias-pull-up;
+			drive-strength = <2>;
+		};
+
+		data-pins {
+			pins = "sdc2_data";
+			function = "sdc2";
+			bias-pull-up;
+			drive-strength = <2>;
+		};
+	};
+
+	sdc2_cd_default: sdc2-cd-default-state {
+		pins = "gpio67";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	sdc2_cd_sleep: sdc2-cd-sleep-state {
+		pins = "gpio67";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+};
+
+&sdhc_1 {
+    status = "okay";
+    pinctrl-names = "default", "sleep";
+    pinctrl-0 = <&sdc1_default>;
+    pinctrl-1 = <&sdc1_sleep>;
+    
+    vmmc-supply = <&pm8937_l8>;
+    vqmmc-supply = <&pm8937_l5>;
+    
+    qcom,bus-speed-mode = "HS400_1p8v", "HS200_1p8v", "DDR_1p8v";
+    no-sd;
+    no-sdio;
+};
+
+&sdhc_2 {
+    status = "okay";
+    pinctrl-names = "default", "sleep";
+    pinctrl-0 = <&sdc2_default &sdc2_cd_default>;
+    pinctrl-1 = <&sdc2_sleep &sdc2_cd_sleep>;
+    
+    cd-gpios = <&tlmm 67 1>;
+    
+    vmmc-supply = <&pm8937_l11>;
+    vqmmc-supply = <&pm8937_l12>;
+};
+
+&mdss {
+    status = "disabled";
+};
+
+&mdss_dsi0_phy {
+	status = "disabled";
+	vdda-supply = <&pm8937_l2>;
+	vcca-supply = <&pm8937_l2>;
+	vddio-supply = <&pm8937_l6>;
+};
+
+&usb_hs_phy {
+	status = "okay";
+	vdd-supply = <&pm8937_l2>;
+	vdda1p8-supply = <&pm8937_l7>;
+	vdda3p3-supply = <&pm8937_l13>;
+};
+
+&usb {
+	status = "okay";
+	dr_mode = "peripheral";
+	usb-phy = <&usb_hs_phy>;
+	extcon = <&muic>;
+};
+&mdss_dsi0 {
+
+    status = "disabled";
+
+    vdda-supply = <&pm8937_l2>;
+
+    vddio-supply = <&pm8937_l6>;
+
+    vdd-supply = <&pm8937_l17>;
+
+    vddlcd-supply = <&pm8937_l15>;
+
+    vsp-supply = <&eldo2>;
+
+    phys = <&mdss_dsi0_phy>;
+
+
+
+    dsi_panel: panel@0 {
+
+				/* BOE TV080WXM-WXGA (Controller: Samsung S6D7AA0) */
+				/* Ported from legacy/apq8017-samsung-gta2swifi-rev3.dts ss_dsi_panel_S6D7AA0X11_TV080WXM_WXGA */
+				compatible = "samsung,s6d7aa0x11-tv080wxm", "lk2nd,panel";
+				reg = <0>;
+
+				/* Standard Properties */
+				samsung,panel-vendor = "BOE";
+				reset-gpios = <&tlmm 60 1>;
+
+				/* DSI Properties */
+				qcom,mdss-dsi-panel-name = "ss_dsi_panel_S6D7AA0X11_TV080WXM_WXGA";
+				qcom,mdss-dsi-panel-type = "dsi_video_mode";
+				qcom,mdss-dsi-panel-destination = "display_1";
+				qcom,cont-splash-enabled;
+				qcom,mdss-dsi-panel-framerate = <60>;
+				qcom,mdss-dsi-virtual-channel-id = <0>;
+				qcom,mdss-dsi-stream = <0>;
+							                            qcom,mdss-dsi-panel-width = <800>;
+							                                                    qcom,mdss-dsi-panel-height = <1280>;				
+				qcom,mdss-dsi-h-pulse-width = <8>;
+				qcom,mdss-dsi-h-back-porch = <144>;
+				qcom,mdss-dsi-h-front-porch = <36>;
+				qcom,mdss-dsi-h-sync-skew = <0>;
+				qcom,mdss-dsi-v-pulse-width = <12>;
+				qcom,mdss-dsi-v-back-porch = <28>;
+				qcom,mdss-dsi-v-front-porch = <28>;
+				qcom,mdss-dsi-h-left-border = <0>;
+				qcom,mdss-dsi-h-right-border = <0>;
+				qcom,mdss-dsi-v-top-border = <0>;
+				qcom,mdss-dsi-v-bottom-border = <0>;
+				qcom,mdss-dsi-bpp = <24>;
+				qcom,mdss-dsi-underflow-color = <0xff>;
+				qcom,mdss-dsi-border-color = <0>;
+				qcom,mdss-dsi-on-command-state = "dsi_lp_mode";
+				qcom,mdss-dsi-off-command-state = "dsi_hs_mode";
+				qcom,mdss-dsi-h-sync-pulse = <0>;
+				qcom,mdss-dsi-bllp-eof-power-mode;
+				qcom,mdss-dsi-bllp-power-mode;
+				qcom,mdss-dsi-panel-timings = <0x871e1400 0x42461828 0x25030400>;
+				qcom,mdss-dsi-t-clk-post = <0x04>;
+				qcom,mdss-dsi-t-clk-pre = <0x1b>;
+				qcom,mdss-dsi-bl-min-level = <1>;
+				qcom,mdss-dsi-bl-max-level = <255>;
+				qcom,mdss-brightness-max-level = <255>;
+				qcom,mdss-dsi-dma-trigger = "trigger_sw";
+				qcom,mdss-dsi-mdp-trigger = "none";
+				qcom,mdss-dsi-bl-pmic-control-type = "bl_ctrl_dcs";
+				qcom,mdss-dsi-reset-sequence = <1 5 0 1 1 20>;
+				qcom,mdss-pan-physical-width-dimension = <108>;
+				qcom,mdss-pan-physical-height-dimension = <172>;
+				qcom,mdss-dsi-lp11-init;
+				qcom,mdss-dsi-init-delay-us = <20000>;
+				qcom,mdss-dsi-force-clock-lane-hs;
+				qcom,mdss-dsi-traffic-mode = "burst_mode";
+
+				/* Init Commands */
+				qcom,mdss-dsi-on-command = [39 01 00 00 00 00 03 f0 5a 5a 39 01 00 00 00 00 03 f1 5a 5a 39 01 00 00 00 00 03 fc a5 a5 39 01 00 00 00 00 03 d0 00 10 39 01 00 00 00 00 04 c3 c7 00 29 39 01 00 00 00 00 02 b3 51 39 01 00 00 00 00 02 53 24 39 01 00 00 00 00 02 51 7f 39 01 00 00 00 00 02 c1 01 39 01 00 00 0a 00 06 f2 02 28 1c 98 24 05 01 00 00 78 00 02 11 00 39 01 00 00 00 00 03 f0 a5 a5 39 01 00 00 00 00 03 f1 a5 a5 39 01 00 00 00 00 03 fc 5a 5a];
+				qcom,mdss-dsi-off-command = [05 01 00 00 00 00 02 28 00 05 01 00 00 82 00 02 10 00];
+				
+				port {
+					panel_in: endpoint {
+						remote-endpoint = <&mdss_dsi0_out>;
+					};
+				};
+			};
+
+
+};
+
+&mdss_dsi0_out {
+    remote-endpoint = <&panel_in>;
+    data-lanes = <0 1 2 3>;
+};
+
+&rpm_requests {
+	regulators-0 {
+		compatible = "qcom,rpm-pm8937-regulators";
+		pm8937_s1: s1 {
+			regulator-min-microvolt = <1000000>;
+			regulator-max-microvolt = <1225000>;
+		};
+		pm8937_s3: s3 {
+			regulator-min-microvolt = <1300000>;
+			regulator-max-microvolt = <1300000>;
+		};
+		pm8937_s4: s4 {
+			regulator-min-microvolt = <2050000>;
+			regulator-max-microvolt = <2050000>;
+		};
+		pm8937_l2: l2 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1200000>;
+			regulator-always-on;
+			regulator-boot-on;
+		};
+		pm8937_l5: l5 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-always-on;
+			regulator-boot-on;
+		};
+		pm8937_l6: l6 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-always-on;
+			regulator-boot-on;
+		};
+		pm8937_l7: l7 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+			regulator-always-on;
+			regulator-boot-on;
+		};
+		pm8937_l8: l8 {
+			regulator-min-microvolt = <2850000>;
+			regulator-max-microvolt = <2900000>;
+		};
+		pm8937_l9: l9 {
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3300000>;
+		};
+		pm8937_l10: l10 {
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <3000000>;
+		};
+		pm8937_l11: l11 {
+			regulator-min-microvolt = <2950000>;
+			regulator-max-microvolt = <2950000>;
+		};
+		pm8937_l12: l12 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <2950000>;
+		};
+		pm8937_l13: l13 {
+			regulator-min-microvolt = <3075000>;
+			regulator-max-microvolt = <3075000>;
+			regulator-always-on;
+			regulator-boot-on;
+		};
+		pm8937_l14: l14 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <3300000>;
+		};
+		pm8937_l15: l15 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <3300000>;
+			regulator-always-on;
+			regulator-boot-on;
+		};
+		pm8937_l16: l16 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+		pm8937_l17: l17 {
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <2900000>;
+		};
+		pm8937_l19: l19 {
+			regulator-min-microvolt = <1225000>;
+			regulator-max-microvolt = <1350000>;
+		};
+		pm8937_l22: l22 {
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <2800000>;
+		};
+		pm8937_l23: l23 {
+			regulator-min-microvolt = <1200000>;
+			regulator-max-microvolt = <1200000>;
+		};
+	};
+};
+
+&soc {
+
+        sec_smem@0 {
+
+                compatible = "samsung,sec-smem";
+
+                status = "okay";
+
+        };
+
+};
+
+
+
+&sleep_clk {
+
+	clock-frequency = <32768>;
+
+};
+
+
+
+&xo_board {
+
+        clock-frequency = <19200000>;
+
+};
+
+&qseecom_mem {
+	status = "disabled";
+};
+
