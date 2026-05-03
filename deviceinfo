@@ -1,4 +1,5 @@
 # Reference: <https://postmarketos.org/deviceinfo>
+# Updated 2026-05-03: v127 - WCNSS Re-enable & Accessibility Defaults
 deviceinfo_format_version="0"
 deviceinfo_name="Samsung Galaxy Tab A 8.0 (2017)"
 deviceinfo_manufacturer="Samsung"
@@ -15,7 +16,7 @@ deviceinfo_screen_width="800"
 deviceinfo_screen_height="1280"
 
 # Bootloader related
-deviceinfo_flash_method="fastboot"
+deviceinfo_flash_method="fastboot-bootpart"
 deviceinfo_generate_bootimg="true"
 deviceinfo_flash_pagesize="2048"
 deviceinfo_flash_offset_base="0x80000000"
@@ -30,6 +31,7 @@ deviceinfo_append_dtb="true"
 deviceinfo_generate_extlinux_config="true"
 deviceinfo_boot_filesystem="ext2"
 deviceinfo_modules_initfs="libcomposite usb_f_ncm usb_f_rndis stmfts i2c-dev"
+deviceinfo_modules_init=""
 deviceinfo_firmware_initfs=""
 deviceinfo_usb_network_udc="ci_hdrc.0"
 deviceinfo_usb_network_function="ncm.usb0"

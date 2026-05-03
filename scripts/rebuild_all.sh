@@ -41,6 +41,8 @@ if should_run step1; then
     echo "--- [step1] Syncing DTS ---"
     cp /media/skye/Expanse/postmarket/gta2swifi_pmos_manual.dts \
        /media/skye/Expanse/postmarket/linux-msm89x7/arch/arm64/boot/dts/qcom/msm8917-samsung-gta2swifi.dts
+    cp /media/skye/Expanse/postmarket/gta2swifi_wcnss_pronto.dtsi \
+       /media/skye/Expanse/postmarket/linux-msm89x7/arch/arm64/boot/dts/qcom/gta2swifi_wcnss_pronto.dtsi
 
     echo "--- [step1] Building kernel ---"
     $PMB --no-ccache build linux-postmarketos-qcom-msm8917 --force \

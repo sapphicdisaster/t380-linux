@@ -8,6 +8,8 @@
 
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/clock/qcom,rpmcc.h>
+#include <dt-bindings/power/qcom-rpmpd.h>
 #include "msm8917.dtsi"
 #include "pm8937.dtsi"
 
@@ -53,6 +55,12 @@
 			reg = <0x00 0x86100000 0x00 0x200000>;
 		};
 
+		shield_patch_2: shield@86300000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x86300000 0x00 0x100000>;
+		};
+
 		/* smem gap @ 86300000 (1MB) - Protected by soc smem node */
 
 		other_ext_region_post@86400000 {
@@ -67,6 +75,18 @@
 			record-size = <0x20000>;
 			console-size = <0x20000>;
 			no-map;
+		};
+
+		shield_gap1: shield@85a00000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x85a00000 0x00 0x100000>;
+		};
+
+		shield_patch_1: shield@85b00000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x85b00000 0x00 0x600000>;
 		};
 
 		tzapp_region@84500000 {
@@ -87,16 +107,34 @@
 			reg = <0x00 0x8c200000 0x00 0x1800000>;
 		};
 
-		wcnss_fw_region@8da00000 {
+		wcnss_fw_region: wcnss_fw_region@8da00000 {
 			compatible = "removed-dma-pool";
 			no-map;
 			reg = <0x00 0x8da00000 0x00 0x700000>;
+		};
+
+		shield_gap2: shield@8e100000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x8e100000 0x00 0x1500000>;
 		};
 
 		venus_region@8fc00000 {
 			compatible = "removed-dma-pool";
 			no-map;
 			reg = <0x00 0x8fc00000 0x00 0x400000>;
+		};
+
+		shield_gap3: shield@8f900000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x8f900000 0x00 0x300000>;
+		};
+
+		shield_gap4: shield@90000000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x90000000 0x00 0x3000000>;
 		};
 
 		secure_region {
@@ -158,6 +196,15 @@
 			no-map;
 			reg = <0x00 0x99000000 0x00 0x16980000>;
 		};
+	};
+
+	reg_vbus_fixed: regulator-vbus-fixed {
+		compatible = "regulator-fixed";
+		regulator-name = "vbus_fixed";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		regulator-always-on;
+		regulator-boot-on;
 	};
 
 	tlmm94_vreg: tlmm94_vreg {
@@ -883,6 +930,10 @@
 			regulator-min-microvolt = <2850000>;
 			regulator-max-microvolt = <2900000>;
 		};
+		pm8937_l3: l3 {
+			regulator-min-microvolt = <1000000>;
+			regulator-max-microvolt = <1225000>;
+		};
 		pm8937_l9: l9 {
 			regulator-min-microvolt = <3000000>;
 			regulator-max-microvolt = <3300000>;
@@ -960,13 +1011,10 @@
 
 
 
+#include "gta2swifi_wcnss_pronto.dtsi"
+
 &xo_board {
-
         clock-frequency = <19200000>;
-
 };
 
-&qseecom_mem {
-	status = "disabled";
-};
 
