@@ -296,6 +296,21 @@
 		};
 	};
 
+	i2c_22: i2c-22 {
+		compatible = "i2c-gpio";
+		gpios = <&tlmm 20 0 &tlmm 21 0>; /* SDA = 20, SCL = 21 */
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		accelerometer@1d {
+			compatible = "st,lis2hh12";
+			reg = <0x1d>;
+			interrupt-parent = <&tlmm>;
+			interrupts = <42 IRQ_TYPE_EDGE_RISING>;
+		};
+	};
+
 	sec-debug {
 		crash_key {
 			keys = <0x72 0x74 0x74>;
