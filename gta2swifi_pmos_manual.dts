@@ -8,6 +8,7 @@
 
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/linux-event-codes.h>
 #include <dt-bindings/clock/qcom,rpmcc.h>
 #include <dt-bindings/power/qcom-rpmpd.h>
 #include "msm8917.dtsi"
@@ -25,6 +26,37 @@
 		serial0 = &blsp1_uart2;
         sdhc1 = &sdhc_1;
         sdhc2 = &sdhc_2;
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&gpio_keys_default>;
+		pinctrl-1 = <&gpio_keys_sleep>;
+
+		home {
+			label = "Home";
+			gpios = <&tlmm 128 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_HOMEPAGE>;
+			wakeup-source;
+			debounce-interval = <15>;
+		};
+
+		volume-up {
+			label = "Volume Up";
+			gpios = <&tlmm 127 GPIO_ACTIVE_LOW>;
+			linux,code = <KEY_VOLUMEUP>;
+			debounce-interval = <15>;
+		};
+	};
+
+	sm5703_battery: battery {
+		compatible = "simple-battery";
+		charge-full-design-microamp-hours = <5000000>;
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4400000>;
+		constant-charge-current-max-microamp = <2000000>;
+		constant-charge-voltage-max-microvolt = <4400000>;
 	};
 
 	chosen {
@@ -49,25 +81,13 @@
 		#size-cells = <0x02>;
 		ranges;
 
-		other_ext_region@86100000 {
-			compatible = "removed-dma-pool";
-			no-map;
-			reg = <0x00 0x86100000 0x00 0x200000>;
-		};
+		/* other_ext_region @ 86100000 - Protected by base qseecom node */
 
-		shield_patch_2: shield@86300000 {
-			compatible = "removed-dma-pool";
-			no-map;
-			reg = <0x00 0x86300000 0x00 0x100000>;
-		};
+		/* smem gap @ 86300000 - Protected by base smem node */
 
 		/* smem gap @ 86300000 (1MB) - Protected by soc smem node */
 
-		other_ext_region_post@86400000 {
-			compatible = "removed-dma-pool";
-			no-map;
-			reg = <0x00 0x86400000 0x00 0x400000>;
-		};
+		/* other_ext_region_post @ 86400000 - Protected by base reserved node */
 
 		ramoops@af980000 {
 			compatible = "ramoops";
@@ -83,11 +103,7 @@
 			reg = <0x00 0x85a00000 0x00 0x100000>;
 		};
 
-		shield_patch_1: shield@85b00000 {
-			compatible = "removed-dma-pool";
-			no-map;
-			reg = <0x00 0x85b00000 0x00 0x600000>;
-		};
+		/* qseecom_mem @ 85b00000 - Protected by base DTSI node */
 
 		tzapp_region@84500000 {
 			compatible = "removed-dma-pool";
@@ -131,10 +147,18 @@
 			reg = <0x00 0x8f900000 0x00 0x300000>;
 		};
 
-		shield_gap4: shield@90000000 {
+		shield_gap4_pre: shield@90000000 {
 			compatible = "removed-dma-pool";
 			no-map;
-			reg = <0x00 0x90000000 0x00 0x3000000>;
+			reg = <0x00 0x90000000 0x00 0x2100000>;
+		};
+
+		/* rmtfs @ 92100000 - Protected by base node */
+
+		shield_gap4_post: shield@92280000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0x92280000 0x00 0x0d80000>;
 		};
 
 		secure_region {
@@ -190,11 +214,18 @@
 			reg = <0x00 0x93000000 0x00 0x6000000>;
 		};
 
-		/* The Great Shield: Protects the remainder of the Danger Zone (0x85a00000 - 0xaf980000) */
-		danger_zone_shield@99000000 {
+		/* The Great Shield (Pre): Protects Danger Zone up to Splash (0x99000000 - 0xa8000000) */
+		danger_zone_pre: danger_zone_pre@99000000 {
 			compatible = "removed-dma-pool";
 			no-map;
-			reg = <0x00 0x99000000 0x00 0x16980000>;
+			reg = <0x00 0x99000000 0x00 0x0f000000>;
+		};
+
+		/* The Great Shield (Post): Protects Danger Zone from Splash up to Ramoops (0xa8401000 - 0xaf980000) */
+		danger_zone_post: danger_zone_post@a8401000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x00 0xa8401000 0x00 0x0757f000>;
 		};
 	};
 
@@ -281,18 +312,12 @@
 		#size-cells = <0x00>;
 
 		sm5703-fuelgauge@71 {
-			status = "okay";
-			compatible = "sm5703-fuelgauge,i2c";
+			compatible = "siliconmitus,sm5703-fg";
 			reg = <0x71>;
 			interrupt-parent = <&tlmm>;
-			pinctrl-names = "default";
-			fuelgauge,fuel_int = <&tlmm 0x3f 0x01>;
-			fuelgauge,fuel_alert_soc = <0x01>;
-			fuelgauge,capacity_max = <0x3e8>;
-			fuelgauge,capacity_max_margin = <0x46>;
-			fuelgauge,capacity_min = <0x00>;
-			fuelgauge,capacity_full = <0x1388>;
-			fuelgauge,capacity_calculation_type = <0x1f>;
+			interrupts = <63 IRQ_TYPE_EDGE_FALLING>;
+			monitored-battery = <&sm5703_battery>;
+			status = "okay";
 		};
 	};
 
@@ -439,166 +464,67 @@
 		};
 	};
 
-	battery {
-		status = "okay";
-		compatible = "samsung,sec-battery";
-		battery,vendor = "SDI SDI";
-		battery,charger_name = "sm5703-charger";
-		battery,fuelgauge_name = "sm5703-fuelgauge";
-		battery,technology = <0x02>;
-		battery,chip_vendor = "QCOM";
-		battery,temp_adc_type = <0x01>;
-		battery,chg_temp_check = <0x00>;
-		battery,polling_time = <0x0a 0x1e 0x1e 0x1e 0xe10>;
-		battery,temp_table_adc = <0x658d 0x665a 0x674f 0x6882 0x69e1 0x6b81 0x6d82 0x6fbd 0x724f 0x7536 0x785f 0x7c2b 0x7fe7 0x83e7 0x8832 0x8c57 0x906e 0x9421 0x979f 0x9a92 0x9d3f 0x9f76 0xa13a>;
-		battery,temp_table_data = <0x384 0x352 0x320 0x2ee 0x2bc 0x28a 0x258 0x226 0x1f4 0x1c2 0x190 0x15e 0x12c 0xfa 0xc8 0x96 0x64 0x32 0x00 0xffffffce 0xffffff9c 0xffffff6a 0xffffff38>;
-		battery,chg_temp_table_adc = <0x6590 0x6753 0x6898 0x6a1b 0x6bdb 0x6dd8 0x6eb7 0x6f52 0x7035 0x7128 0x7227 0x7323 0x7348 0x7497 0x75dc 0x7983 0x7d1f 0x80e7 0x852c 0x890b 0x8d55 0x912e 0x94c8 0x9713 0x9a43 0x9ca7 0x9f38 0xa131>;
-		battery,chg_temp_table_data = <0x384 0x320 0x2ee 0x2bc 0x28a 0x258 0x244 0x23a 0x226 0x212 0x1fe 0x1f4 0x1ea 0x1d6 0x1c2 0x190 0x15e 0x12c 0xfa 0xc8 0x96 0x64 0x32 0x00 0xffffffce 0xffffff9c 0xffffff6a 0xffffff38>;
-		battery,input_current_limit = <0x708 0x1f4 0x1f4 0x708 0x1f4 0x384 0x3e8 0x1f4 0x1f4 0x3e8 0x334 0x708 0x708 0x1f4 0x3e8 0x12c 0x2bc 0x3e8 0x3e8 0x12c 0x50 0x1f4 0x708 0x3e8 0x708 0x3e8 0x384 0x334 0x334 0x1f4 0x3e8 0x3e8 0x334 0x334 0x334 0x334 0x334 0x334 0x1f4 0x708 0x708 0x1f4>;
-		battery,fast_charging_current = <0x834 0x00 0x1f4 0x834 0x1f4 0x4b0 0x3e8 0x1f4 0x00 0x4b0 0x3e8 0x834 0x834 0x00 0x514 0x12c 0x2bc 0x514 0x5dc 0x12c 0x50 0x00 0x834 0x3e8 0x834 0x578 0x4b0 0x3e8 0x3e8 0x00 0x00 0x3e8 0x3e8 0x3e8 0x3e8 0x3e8 0x3e8 0x3e8 0x1f4 0x1f4 0x834 0x1f4>;
-		battery,full_check_current_1st = <0x15e 0x00 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x00 0x15e 0x15e 0x15e 0x15e 0x00 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x00 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x00 0x00 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e 0x15e>;
-		battery,full_check_current_2nd = <0xfa 0x00 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0x00 0xfa 0xfa 0xfa 0xfa 0x00 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0x00 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0x00 0x00 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa 0xfa>;
-		battery,adc_check_count = <0x05>;
-		battery,cable_check_type = <0x04>;
-		battery,cable_source_type = <0x03>;
-		battery,event_waiting_time = <0x258>;
-		battery,polling_type = <0x01>;
-		battery,monitor_initial_count = <0x03>;
-		battery,battery_check_type = <0x00>;
-		battery,check_count = <0x00>;
-		battery,check_adc_max = <0x5a0>;
-		battery,check_adc_min = <0x00>;
-		battery,ovp_uvlo_check_type = <0x03>;
-		battery,thermal_source = <0x02>;
-		battery,chg_thermal_source = <0x00>;
-		battery,mux_channel = <0x04>;
-		battery,temp_check_type = <0x02>;
-		battery,temp_check_count = <0x01>;
-		battery,temp_highlimit_threshold_event = <0x320>;
-		battery,temp_highlimit_recovery_event = <0x2ee>;
-		battery,temp_high_threshold_event = <0x1f4>;
-		battery,temp_high_recovery_event = <0x1c2>;
-		battery,temp_low_threshold_event = <0x00>;
-		battery,temp_low_recovery_event = <0x32>;
-		battery,temp_highlimit_threshold_normal = <0x320>;
-		battery,temp_highlimit_recovery_normal = <0x2ee>;
-		battery,temp_high_threshold_normal = <0x1f4>;
-		battery,temp_high_recovery_normal = <0x1c2>;
-		battery,temp_low_threshold_normal = <0x00>;
-		battery,temp_low_recovery_normal = <0x32>;
-		battery,temp_highlimit_threshold_lpm = <0x320>;
-		battery,temp_highlimit_recovery_lpm = <0x2ee>;
-		battery,temp_high_threshold_lpm = <0x1f4>;
-		battery,temp_high_recovery_lpm = <0x1c2>;
-		battery,temp_low_threshold_lpm = <0x00>;
-		battery,temp_low_recovery_lpm = <0x32>;
-		battery,full_check_type = <0x02>;
-		battery,full_check_type_2nd = <0x02>;
-		battery,full_check_count = <0x01>;
-		battery,chg_gpio_full_check = <0x00>;
-		battery,chg_polarity_full_check = <0x01>;
-		battery,chg_high_temp_1st = <0x1d1>;
-		battery,chg_high_temp_2nd = <0x1d1>;
-		battery,chg_high_temp_recovery = <0x1c7>;
-		battery,chg_charging_limit_current = <0x578>;
-		battery,chg_charging_limit_current_2nd = <0x578>;
-		battery,chg_skip_check_capacity = <0x0a>;
-		battery,chg_skip_check_time = <0x258>;
-		battery,full_condition_type = <0x0d>;
-		battery,full_condition_soc = <0x5d>;
-		battery,full_condition_vcell = <0x1068>;
-		battery,recharge_check_count = <0x01>;
-		battery,recharge_condition_type = <0x04>;
-		battery,recharge_condition_soc = <0x62>;
-		battery,recharge_condition_vcell = <0x1086>;
-		battery,charging_total_time = <0x8ca0>;
-		battery,recharging_total_time = <0x1518>;
-		battery,charging_reset_time = <0x00>;
-		battery,standard_curr = <0x75b>;
-		battery,expired_time = <0x43f8>;
-		battery,recharging_expired_time = <0x1518>;
-		battery,battery_full_capacity = <0x1388>;
-		battery,chg_float_voltage = <0x10cc>;
-		battery,swelling_high_temp_block = <0x19a>;
-		battery,swelling_high_temp_recov = <0x186>;
-		battery,swelling_low_temp_block_1st = <0x96>;
-		battery,swelling_low_temp_recov_1st = <0xc8>;
-		battery,swelling_low_temp_block_2nd = <0x32>;
-		battery,swelling_low_temp_recov_2nd = <0x64>;
-		battery,swelling_low_temp_current = <0x41a>;
-		battery,swelling_low_temp_topoff = <0xfa>;
-		battery,swelling_high_temp_current = <0x60e>;
-		battery,swelling_high_temp_topoff = <0xfa>;
-		battery,swelling_drop_float_voltage = <0x1018>;
-		battery,swelling_high_rechg_voltage = <0xf6e>;
-		battery,swelling_low_rechg_voltage = <0xf6e>;
-		battery,siop_event_check_type = <0x01>;
-		battery,siop_call_cv_current = <0x1f4>;
-		battery,siop_call_cc_current = <0x1f4>;
-		battery,siop_input_limit_current = <0x4e2>;
-		battery,siop_charging_limit_current = <0x4e2>;
-		battery,step_charging_type = <0x00>;
-		battery,step_charging_condtion = <0x1004 0x1130>;
-		battery,step_charging_current = <0x834 0x834>;
-		battery,max_input_voltage = <0x1388>;
-		battery,max_input_current = <0x834>;
-		battery,normal_charging_total_time = <0x11940>;
-		battery,usb_charging_total_time = <0x11940>;
-		battery,age_data = <0x00 0x10cc 0x1086 0x1068 0x5d 0xc8 0x10b8 0x1072 0x1054 0x5c 0xfa 0x10a4 0x105e 0x1040 0x5b 0x12c 0x1090 0x104a 0x102c 0x5a 0x3e8 0x105e 0x1018 0xffa 0x59>;
-		battery,cisd_max_voltage_thr = <0x10fe>;
-		battery,full_chg_current_margin = <0xfffffff6>;
-		battery,pre_afc_input_current = <0x708>;
-		battery,pre_afc_work_delay = <0x00>;
-		qcom,sec-battery-vadc = <0x104>;
+	i2c_12: i2c-12 {
+		cell-index = <0x0c>;
+		compatible = "i2c-gpio";
+		gpios = <&tlmm 18 0 &tlmm 19 0>;
+		i2c-gpio,delay-us = <2>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		sm5703mfd@49 {
+			compatible = "siliconmitus,sm5703mfd";
+			reg = <0x49>;
+
+			interrupt-parent = <&tlmm>;
+			interrupts = <35 IRQ_TYPE_EDGE_FALLING>;
+			interrupt-controller;
+			#interrupt-cells = <1>;
+
+			regulators {
+				compatible = "siliconmitus,sm5703-regulator";
+				sm5703_usbldo1: usbldo1 {
+					regulator-name = "USBLDO1";
+					regulator-always-on;
+				};
+
+				sm5703_usbldo2: usbldo2 {
+					regulator-name = "USBLDO2";
+				};
+
+				sm5703_ldo1: ldo1 {
+					regulator-name = "VCC_1.8V_AP";
+					regulator-min-microvolt = <1800000>;
+					regulator-max-microvolt = <1800000>;
+				};
+
+				sm5703_ldo2: ldo2 {
+					regulator-name = "VCC_3.0V_AP";
+					regulator-min-microvolt = <3000000>;
+					regulator-max-microvolt = <3000000>;
+				};
+
+				sm5703_ldo3: ldo3 {
+					regulator-name = "VCC_2.8V_AP";
+					regulator-min-microvolt = <2800000>;
+					regulator-max-microvolt = <2800000>;
+				};
+
+				sm5703_buck: buck {
+					regulator-name = "VCC_1.2V_AP";
+					regulator-min-microvolt = <1200000>;
+					regulator-max-microvolt = <1200000>;
+				};
+			};
+
+			charger {
+				compatible = "siliconmitus,sm5703-charger";
+				monitored-battery = <&sm5703_battery>;
+				extcon = <&muic>;
+			};
+		};
 	};
 
-	battery_params {
-		battery,id = <0x00>;
-		battery0,battery_type = <0x10cc>;
-		battery0,battery_table0 = <0x1400 0x1b85 0x1d1d 0x1d7d 0x1da0 0x1de7 0x1e30 0x1e88 0x1eca 0x1f0a 0x1f7e 0x1fce 0x2093 0x210d 0x2202 0x2400>;
-		battery0,battery_table1 = <0x1400 0x1b85 0x1d1d 0x1d7d 0x1da0 0x1de7 0x1e30 0x1e88 0x1eca 0x1f0a 0x1f7e 0x1fce 0x2093 0x210d 0x2202 0x2400>;
-		battery0,battery_table2 = <0x00 0x57 0x18a 0x28a 0x58a 0x78a 0xb8a 0x118a 0x148a 0x168a 0x188a 0x1b8a 0x1e8a 0x218a 0x25f0 0x2604>;
-		battery0,temp_std = <0x19>;
-		battery0,temp_offset = <0x0a>;
-		battery0,temp_offset_cal = <0x01>;
-		battery0,rce_value = <0x749 0x580 0x371>;
-		battery0,dtcd_value = <0x01>;
-		battery0,rs_value = <0x9b 0x147 0x3800 0x7a>;
-		battery0,vit_period = <0x3506>;
-		battery0,mix_value = <0x403 0x04>;
-		battery0,topoff_soc = <0x00 0x05>;
-		battery0,tem_poff = <0xd48 0x64 0xcf8 0x64>;
-		battery0,charge_offset_cal = <0x03>;
-		battery0,volt_cal = <0x809e>;
-		battery0,curr_cal = <0x7585>;
-		battery0,ext_temp_cal = <0x00 0x0a 0x01 0x01 0x01 0x07 0x01 0x01>;
-		battery0,v_alarm = <0xc1c>;
-		battery0,v_max_table = <0x2202 0x21da 0x21b1 0x2188 0x2123>;
-		battery0,q_max_table = <0x25f0 0x2536 0x247c 0x23c2 0x21f0>;
-		battery0,data_ver = <0x04>;
-	};
-
-	sm5703-charger {
-		status = "disable";
-		compatible = "siliconmitus,sm5703-charger";
-		battery,charger_name = "sm5703-charger";
-		battery,chg_gpio_en = <&tlmm 0x81 0x00>;
-		battery,chg_polarity_en = <0x00>;
-		battery,chg_gpio_status = <0x00>;
-		battery,chg_polarity_status = <0x00>;
-		battery,chg_float_voltage = <0x10cc>;
-	};
-
-	mux_sel {
-		compatible = "samsung,sec-mux-sel";
-		mux_sel,mux_sel_1_en;
-		mux_sel,mux_sel_1 = <0x133 0x08 0x00>;
-		mux_sel,mux_sel_1_type = <0x14>;
-		mux_sel,mux_sel_1_mpp = <0x04>;
-		mux_sel,mux_sel_1_low = <0x04>;
-	};
-
-	/* Samsung Security Node */
 	soc {
 		sec_smem {
 			compatible = "samsung,sec-smem";
@@ -628,10 +554,25 @@
 		reset-gpios = <&tlmm 64 GPIO_ACTIVE_LOW>;
 		touchscreen-size-x = <1600>;
 		touchscreen-size-y = <2560>;
+		touch-key-connected;
 	};
 };
 
 &tlmm {
+	gpio_keys_default: gpio-keys-default-state {
+		pins = "gpio127", "gpio128";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	gpio_keys_sleep: gpio-keys-sleep-state {
+		pins = "gpio127", "gpio128";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
 	tsp_int_default: tsp-int-default-state {
 		pins = "gpio65", "gpio64";
 		function = "gpio";
@@ -1030,6 +971,15 @@
 
 &xo_board {
         clock-frequency = <19200000>;
+};
+
+&pm8937_resin {
+	status = "okay";
+	linux,code = <KEY_VOLUMEDOWN>;
+};
+
+&pm8937_pwrkey {
+	status = "okay";
 };
 
 
