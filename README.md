@@ -15,20 +15,21 @@ The Samsung SM-T380 is based on the Qualcomm MSM8917 (Snapdragon 425) platform. 
 ## 3. The `lk2nd_void` Boot Architecture
 Samsung's Secure Bootloader (SBOOT) performs rigorous checks on the DTB. Early iterations of this port used a complex dual-stage shim to bypass this.
 
-We now use a **single-stage `lk2nd_void` image**:
-- The bootloader satisfies SBOOT by bundling a Multi-DTB QCDT Image containing original stock firmware DTBs ("Golden" signatures).
+We now use a **single-stage `lk2nd` image**:
+- The bootloader satisfies SBOOT by bundling a Multi-DTB QCDT Image containing original stock firmware DTBs (i refer to as "Golden" signatures in my docs).
 - `lk2nd` intercepts the boot process, providing a standard Fastboot interface and loading our **Custom Monolithic DTB** (`gta2swifi_pmos_manual.dts`).
 - This bypasses SBOOT's strict hardware/magic-bit verification while granting full access to standard Linux boot protocols.
 
 ## 4. Build & Deployment
-The build system relies on `pmbootstrap`. We provide scripts to automate the build sequence:
+The build system relies on `pmbootstrap`. Scripts are provided to automate the build sequence:
 
 1. Copy `pmbootstrap.cfg` to your environment (edit paths as needed).
 2. Run `./scripts/rebuild_all.sh` to compile the kernel, device package, and assemble the rootfs.
 3. Flash using `./scripts/flash_all.sh`
 
 ### Flashing Strategy
-- **system**: Houses the `lk2nd_void` shim boot image (`samsung-gta2swifi-boot.img`).
+- **boot**: Houses the `lk2nd_void` shim boot image (`boot.img`).
+- **system**: Houses the postmarket boot image.
 - **userdata**: Houses the full PostmarketOS rootfs image (`samsung-gta2swifi-root.img`). `lk2nd` reads `extlinux.conf` from this partition to boot the mainline kernel.
 
 ## 5. Documentation & Forensics
@@ -40,7 +41,7 @@ Start with:
 - **[documentation/memory_map.md](documentation/memory_map.md)** — Critical memory regions (including the TrustZone "Danger Zone").
 
 ## 6. License
-This port and its accompanying documentation are released under the [GPLv2 License](LICENSE) (or the applicable GPL license of the mainline Linux kernel).
+This port and its accompanying documentation are released under the [GPLv3 License](LICENSE) (or the applicable GPL license of the mainline Linux kernel).
 
 ---
 *For detailed technical resolutions, see the `documentation/` directory.*
