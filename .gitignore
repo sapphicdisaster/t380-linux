@@ -1,0 +1,11 @@
+# Large binary images — host externally (e.g. mega.nz) and link from README
+*.img
+
+# Samsung proprietary firmware and all DTS analysis tooling
+tooling/
+
+# Python cache
+__pycache__/
+
+# Temporary build artifacts
+temp_preprocessed.dts

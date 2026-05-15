@@ -26,6 +26,9 @@
 		serial0 = &blsp1_uart2;
         sdhc1 = &sdhc_1;
         sdhc2 = &sdhc_2;
+		i2c2 = &blsp1_i2c2;
+		i2c3 = &blsp1_i2c3;
+		i2c4 = &blsp1_i2c4;
 	};
 
 	gpio-keys {
@@ -304,27 +307,15 @@
 	};
 
 	i2c_11: i2c-11 {
-		cell-index = <0x0b>;
-		compatible = "i2c-gpio";
-		gpios = <&tlmm 0x06 0x00 &tlmm 0x07 0x00>;
-		i2c-gpio,delay-us = <0x02>;
-		#address-cells = <0x01>;
-		#size-cells = <0x00>;
-
-		sm5703-fuelgauge@71 {
-			compatible = "siliconmitus,sm5703-fg";
-			reg = <0x71>;
-			interrupt-parent = <&tlmm>;
-			interrupts = <63 IRQ_TYPE_EDGE_FALLING>;
-			monitored-battery = <&sm5703_battery>;
-			status = "okay";
-		};
+		status = "disabled";
 	};
 
 	i2c_22: i2c-22 {
 		compatible = "i2c-gpio";
 		gpios = <&tlmm 20 0 &tlmm 21 0>; /* SDA = 20, SCL = 21 */
-		i2c-gpio,delay-us = <2>;
+		i2c-gpio,delay-us = <10>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&i2c_22_pins>;
 		#address-cells = <1>;
 		#size-cells = <0>;
 
@@ -451,7 +442,9 @@
 		cell-index = <0x08>;
 		compatible = "i2c-gpio";
 		gpios = <&tlmm 16 0 &tlmm 17 0>;
-		i2c-gpio,delay-us = <2>;
+		i2c-gpio,delay-us = <10>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&i2c_8_pins>;
 		#address-cells = <1>;
 		#size-cells = <0>;
 
@@ -468,7 +461,9 @@
 		cell-index = <0x0c>;
 		compatible = "i2c-gpio";
 		gpios = <&tlmm 18 0 &tlmm 19 0>;
-		i2c-gpio,delay-us = <2>;
+		i2c-gpio,delay-us = <10>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&i2c_12_pins>;
 		#address-cells = <1>;
 		#size-cells = <0>;
 
@@ -514,6 +509,12 @@
 					regulator-name = "VCC_1.2V_AP";
 					regulator-min-microvolt = <1200000>;
 					regulator-max-microvolt = <1200000>;
+				};
+
+				sm5703_vbus: vbus {
+					regulator-name = "VBUS_BOOST";
+					regulator-min-microvolt = <5000000>;
+					regulator-max-microvolt = <5000000>;
 				};
 			};
 
@@ -697,6 +698,42 @@
 		drive-strength = <2>;
 		bias-disable;
 	};
+
+	i2c_8_pins: i2c-8-pins {
+		pins = "gpio16", "gpio17";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	i2c_11_pins: i2c-11-pins {
+		pins = "gpio6", "gpio7";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	i2c_12_pins: i2c-12-pins {
+		pins = "gpio18", "gpio19";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	i2c_22_pins: i2c-22-pins {
+		pins = "gpio20", "gpio21";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	blsp1_i2c4_reset: blsp1-i2c4-reset {
+		pins = "gpio14", "gpio15";
+		function = "gpio";
+		drive-strength = <6>;
+		bias-pull-down;
+		output-low;
+	};
 };
 
 &sdhc_1 {
@@ -745,9 +782,38 @@
 
 &usb {
 	status = "okay";
-	dr_mode = "peripheral";
+	dr_mode = "otg";
 	usb-phy = <&usb_hs_phy>;
-	extcon = <&muic>;
+	extcon = <&muic>, <&muic>;
+	vbus-supply = <&sm5703_vbus>;
+};
+
+&blsp1_i2c2 {
+	status = "okay";
+
+	sm5703-fuelgauge@71 {
+		compatible = "siliconmitus,sm5703-fg";
+		reg = <0x71>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <63 IRQ_TYPE_EDGE_FALLING>;
+		monitored-battery = <&sm5703_battery>;
+		status = "okay";
+	};
+};
+
+&blsp1_i2c4 {
+	status = "okay";
+	pinctrl-names = "default", "sleep", "hard_reset";
+	pinctrl-0 = <&blsp1_i2c4_default>;
+	pinctrl-1 = <&blsp1_i2c4_sleep>;
+	pinctrl-2 = <&blsp1_i2c4_reset>;
+
+	s2mm005: s2mm005@33 {
+		compatible = "samsung,s2mm005";
+		reg = <0x33>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <48 IRQ_TYPE_LEVEL_LOW>;
+	};
 };
 &mdss_dsi0 {
 

@@ -1,0 +1,97 @@
+# Maintainer: skye <skye@emailengine.com>
+pkgname=device-samsung-gta2swifi
+pkgdesc="Samsung Galaxy Tab A 8.0 (2017) package"
+pkgver=1
+pkgrel=145
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+        firmware-qcom-msm89x7
+        linux-postmarketos-qcom-msm8917
+        lk2nd-msm8952
+        mesa-dri-gallium
+        xf86-video-modesetting
+        onboard
+        xfce4-terminal
+        aut0rotate
+        firmware-qcom-adreno-a300
+        msm-firmware-loader
+        android-tools
+        mkbootimg
+        dtbtool
+        network-manager-applet
+        networkmanager
+        wpa_supplicant
+        blueman
+        bluez
+        bluez-openrc
+        at-spi2-core
+        xinput
+        openssh
+"
+makedepends="devicepkg-dev"
+source="deviceinfo
+        WCNSS_qcom_wlan_nv.bin
+        WCNSS_cfg.dat
+        WCNSS_wlan_dictionary.dat
+        WCNSS_qcom_cfg.ini
+        99-unmanaged-usb0.conf
+        org.onboard.gschema.override
+        onboard-autostart.desktop
+        50-gta2swifi-accessibility.gschema.override
+        xfce4-accessibility.xml
+        xfce4-panel.xml
+        xfwm4.xml
+        90-gta2swifi-iio.rules
+        firmware/usbpd/s2mm005.bin"
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+	install -Dm644 "$srcdir"/WCNSS_qcom_wlan_nv.bin \
+		"$pkgdir"/lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin
+	install -Dm644 "$srcdir"/WCNSS_cfg.dat \
+		"$pkgdir"/lib/firmware/wlan/prima/WCNSS_cfg.dat
+	install -Dm644 "$srcdir"/WCNSS_wlan_dictionary.dat \
+		"$pkgdir"/lib/firmware/wlan/prima/WCNSS_wlan_dictionary.dat
+	install -Dm644 "$srcdir"/WCNSS_qcom_cfg.ini \
+		"$pkgdir"/lib/firmware/wlan/prima/WCNSS_qcom_cfg.ini
+	install -Dm644 "$srcdir"/99-unmanaged-usb0.conf \
+		"$pkgdir"/etc/NetworkManager/conf.d/99-unmanaged-usb0.conf
+	install -Dm644 "$srcdir"/org.onboard.gschema.override \
+		"$pkgdir"/usr/share/glib-2.0/schemas/org.onboard.gschema.override
+	install -Dm644 "$srcdir"/onboard-autostart.desktop \
+		"$pkgdir"/etc/xdg/autostart/onboard.desktop
+	install -Dm644 "$srcdir"/50-gta2swifi-accessibility.gschema.override \
+		"$pkgdir"/usr/share/glib-2.0/schemas/50-gta2swifi-accessibility.gschema.override
+	install -Dm644 "$srcdir"/xfce4-accessibility.xml \
+	        "$pkgdir"/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/accessibility.xml
+	install -Dm644 "$srcdir"/xfce4-panel.xml \
+	        "$pkgdir"/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
+	install -Dm644 "$srcdir"/xfwm4.xml \
+	        "$pkgdir"/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml
+	install -Dm644 "$srcdir"/90-gta2swifi-iio.rules \
+		"$pkgdir"/usr/lib/udev/rules.d/90-gta2swifi-iio.rules
+	install -Dm644 "$srcdir"/s2mm005.bin \
+		"$pkgdir"/lib/firmware/usbpd/s2mm005.bin
+	}
+sha512sums="
+b21a6d1904d500e4b9c25f481a7e1c96f7cfafc382249a6c1d18a3cac0b56a17e0e37cc0acc426d6d0b1c0270725bc8041029328b60e013620112875648d992e  deviceinfo
+691a3027164f4933e2b6cb60f3b676d05a2b0595eaae6395a841061ea672635089d3d0f1e30beea36472bbfc66152fdee0c858442c5b1853cff4baf54ae18f5f  WCNSS_qcom_wlan_nv.bin
+fb92214f928143228c0683934342ceff11f19bec0581684e98e155262bed03f51c21a21881ec03316f917c127b607a2943efea4847b908f1c02864a1e507fb50  WCNSS_cfg.dat
+0fed5c6d3ca97e28d17a057e4286fe065894efe2e9e31414c44efc552f87024656cdc9ca60fd6cb3fd8e67902d1a2804c66a32b80953c5565bb5962aa5424e07  WCNSS_wlan_dictionary.dat
+e56028ad03bb5d42098d5c1239aca4e81847d8c57b0fe83cef4a80b6c40cdc79820802b105832603f8c447bf255e337be9dfeb6c805fde7f25f7394b89f8f525  WCNSS_qcom_cfg.ini
+98357776e02b8aff3b585280bf9d4a3082ae8ad694ac880616ca66fec423ee2a645bf65840194e51d0345c6a60fa4c426f183a955ac0233e77c1fa476fb90499  99-unmanaged-usb0.conf
+fbad043d2bfef313f76e1cbb53cb2cd465cec3678b3d240052b0ad7b3958f5441ba6f4b789bcf9e2f325bb65615cf96050255b17a93c8663068e77bc0278607f  org.onboard.gschema.override
+97a00806afce97d71d2fd36a030aaf4f81f7f96ee1a82f12ca9521bd09258b152824cdd78fa679ef8d2d365496a5a81703c92741e0c5a77fa37a55e97b953488  onboard-autostart.desktop
+9198b88f30e27df8521cfb292028c119e344be7a56a86575a80f2d95b3da299003654e61264720f7f3ec082c00850e7f1d5fc785e24b142fa1332c6e72541a2a  50-gta2swifi-accessibility.gschema.override
+7669370b62e1c6a47fc7eb8f5f11c6c28bd086b644ff0f28c310b8192c77cade8fd2fe3e20aa33d30a3b631360eb4080d222a446f326730e25dfc79b3d4b20a3  xfce4-accessibility.xml
+412114240c6b0eff111b699429138975a24e7af6590a9f07889d1b34d26da3779c04e7ac9b6105a872720d338fa2556d99f41fe92893ee0e7af5d5993f083065  xfce4-panel.xml
+81a687bba5639189b45edf519c1a4e326771e4fecd25361806185ae4ac3d5a0c0295437ad947f93097c7669a68002f87158b309c1626cbaa06a2e3d985191316  xfwm4.xml
+6b2e344fb919b4e4aa507ee5aa75b6c53c9d671c25363af9792c27619c99753dacfd5b36d1355e0b38c7587055d99aa5f7fddd19c188413571cb794a5910df32  90-gta2swifi-iio.rules
+fb1901b4ef8a7d66f71d3557fc0996aaf999a3ae3ccf3a55e9ca298a0b026edcb63b544d3b47e76c089ad015bdbaef099124720925370ffd731579b5e9b549e0  s2mm005.bin
+"

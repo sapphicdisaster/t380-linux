@@ -15,9 +15,9 @@
 
 set -e
 
-PMB="pmbootstrap -c /media/skye/Expanse/postmarket/pmbootstrap.cfg \
-    -p /media/skye/Expanse/postmarket/pmbootstrap_work/pmaports \
-    -w /media/skye/Expanse/postmarket/pmbootstrap_work/pmbootstrap"
+PMB="pmbootstrap -c $WORKSPACE_ROOT/pmbootstrap.cfg \
+    -p $WORKSPACE_ROOT/pmbootstrap_work/pmaports \
+    -w $WORKSPACE_ROOT/pmbootstrap_work/pmbootstrap"
 
 # Determine which steps to run
 if [ $# -eq 0 ]; then
@@ -39,14 +39,17 @@ fi
 # ── Step 1: Build packages ───────────────────────────────────────────────────
 if should_run step1; then
     echo "--- [step1] Syncing DTS ---"
-    cp /media/skye/Expanse/postmarket/gta2swifi_pmos_manual.dts \
-       /media/skye/Expanse/postmarket/linux-msm89x7/arch/arm64/boot/dts/qcom/msm8917-samsung-gta2swifi.dts
-    cp /media/skye/Expanse/postmarket/gta2swifi_wcnss_pronto.dtsi \
-       /media/skye/Expanse/postmarket/linux-msm89x7/arch/arm64/boot/dts/qcom/gta2swifi_wcnss_pronto.dtsi
+    cp $WORKSPACE_ROOT/gta2swifi_pmos_manual.dts \
+       $WORKSPACE_ROOT/linux-msm89x7/arch/arm64/boot/dts/qcom/msm8917-samsung-gta2swifi.dts
+    cp $WORKSPACE_ROOT/gta2swifi_wcnss_pronto.dtsi \
+       $WORKSPACE_ROOT/linux-msm89x7/arch/arm64/boot/dts/qcom/gta2swifi_wcnss_pronto.dtsi
+
+    echo "--- [step1] Indexing packages ---"
+    $PMB index
 
     echo "--- [step1] Building kernel ---"
     $PMB --no-ccache build linux-postmarketos-qcom-msm8917 --force \
-        --src=/media/skye/Expanse/postmarket/linux-msm89x7
+        --src=$WORKSPACE_ROOT/linux-msm89x7
 
     echo "--- [step1] Building device package ---"
     $PMB --no-ccache build device-samsung-gta2swifi --force
@@ -57,6 +60,9 @@ if should_run step1; then
     echo "--- [step1] Building Python3/py3 conflict overrides ---"
     $PMB build --arch aarch64 py3-libevdev --force
     $PMB build --arch aarch64 py3-udev --force
+
+    echo "--- [step1] Final indexing ---"
+    $PMB index
 fi
 
 # ── Step 2: Zap ──────────────────────────────────────────────────────────────
@@ -68,13 +74,13 @@ fi
 # ── Step 3: Install ──────────────────────────────────────────────────────────
 if should_run step3; then
     echo "--- [step3] Installing rootfs ---"
-    $PMB install --password "4411"
+    $PMB install --password "CHANGEME"
 fi
 
 # ── Step 4: Export ───────────────────────────────────────────────────────────
 if should_run step4; then
     echo "--- [step4] Exporting images ---"
-    $PMB export /media/skye/Expanse/postmarket/images/
+    $PMB export $WORKSPACE_ROOT/images/
 fi
 
 echo "--- DONE ---"
