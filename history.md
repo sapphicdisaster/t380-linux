@@ -1,3 +1,24 @@
+## 2026-05-15: S2MM005 CCIC Driver Fixes & Build Resolution
+- **S2MM005 Compilation Failure**: **RESOLVED**. Fixed `implicit declaration` and `conflicting types` errors in `s2mm005.c` by adding forward declarations for `s2mm005_read_reg` and `s2mm005_write_reg`.
+- **Hard Reset Refinement**: Added a mandatory 20ms `usleep_range` after the pinctrl reset toggle in `s2mm005_hard_reset`, placed outside the I2C bus lock section to ensure hardware stabilization before probing.
+- **DTSI Integration**: Verified `gta2swifi_wcnss_pronto.dtsi` pathing in `rebuild_all.sh` to prevent `DTC` include errors.
+- **Status**: **BUILDING**. Driver is corrected and ready for firmware flashing verification.
+- **Firmware Loading (Diagnostic)**: Identified that the driver probes at ~1.8s, causing a `-2` (ENOENT) error because the rootfs is not mounted until ~5.8s.
+- **Initramfs Fix**: Added `usbpd/s2mm005.bin` to `deviceinfo_firmware_initfs` in `deviceinfo` to ensure the binary is available during early boot.
+- **Versioning**: Bumped `device-samsung-gta2swifi` to `pkgrel=147`.
+- **APK Verification**: Confirmed `device-samsung-gta2swifi-1-r147.apk` contains `/lib/firmware/usbpd/s2mm005.bin` and the correct `deviceinfo` entry.
+- **Propagation Failure**: Identified that `pmbootstrap initfs` was using a cached chroot with an older version of the device package, leading to an empty `firmware_initfs` in the generated boot image. Resolution: Perform a full `pmbootstrap zap` and clean rebuild.
+- **Build Orchestration**: Created `buildcontrol.sh` to handle complex `shutdown -> zap -> build -> install` sequences reliably.
+
+## 2026-05-17: S2MM005 Firmware Load Success & Flash Verification Failure
+- **Initramfs Inclusion**: **SUCCESSFUL**. Migration to the `.files` manifest (`/usr/share/mkinitfs/files/90-samsung-gta2swifi.files`) successfully bundled `s2mm005.bin` into the boot image.
+- **Firmware Loading**: Driver successfully loaded 29920 bytes from `usbpd/s2mm005.bin` at 1.97s.
+- **Flashing Process**: Driver entered Flash Mode (`0x80`) and completed the 10-second write sequence from offset `0x1000`.
+- **Verification Failure**: Process failed at the final step with `Verify fail at 0x00001008: W:0x00006209 V:0x00005469` (Error `-16` / `EBUSY` or generic fail).
+- **Hardening Attempt**: Implemented micro-delays (10-20us), voting-based double-read verification, and per-word retry loops (up to 100 retries).
+- **Persistent Failure**: The verify fail at `0x1008` (W: `0x6209`, V: `0x5469`) persists even with retries, suggesting a systematic communication error or a physical bus anomaly (e.g., bit-shift).
+- **I2C Physical Hardening**: Updated `gta2swifi_pmos_manual.dts` to include explicit `bias-pull-up` for `blsp1_i2c4` (GPIO 14, 15) and forced `clock-frequency = <100000>` to mitigate potential rise-time/sampling issues.
+
 ## 2026-05-07: I2C Bit-Shift Resolution & Power Diagnostics
 - **I2C Bit-Shift Anomaly**: **RESOLVED**. Confirmed a 1-bit right shift on bit-banged I2C buses caused by RC rise-time latency. Writing `0xAA` (10101010) resulted in `0x55` (01010101) because the first bit was sampled as a logic-0 before the SDA line could charge.
 - **Phase 1 Fix (Relaxed Timing)**: Increased `delay-us` to `5` (~50kHz) for all `i2c-gpio` nodes (Buses 8, 11, 12, 22). 

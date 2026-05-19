@@ -1,6 +1,13 @@
-# Era 2: The SBOOT/lk2nd Breakthrough (The Shim) (February 2026)
+# Era 2: The SBOOT/lk2nd Breakthrough (February 2026)
 
-Progress was nearly halted by the absolute strictness of Samsung’s SBOOT bootloader, which performed rigorous signature and magic-bit verification on the Device Tree Blob (DTB). Any modification to the DTB—essential for mainline hardware support—resulted in an immediate "Can't get fdt" error and boot failure. To subvert this restriction, I developed a two-stage "Shim" boot strategy. Stage 1 consists of a minimal `lk2nd` build that utilizes the original, unmodified stock QCDT image to satisfy SBOOT’s early checks. This shim then detects a secondary payload (Stage 2) packed as a ramdisk, which contains the full `lk2nd` binary and our custom monolithic DTB. Because Stage 2 is launched by our own code rather than the secure bootloader, it effectively bypasses the signature checks, allowing us to initialize the hardware with full authority.
+With hardware verified and an early DRM driver working, the next problem was fundamental: Samsung's SBOOT bootloader cryptographically validates the Device Tree Blob before allowing execution. Any modification to the DTB — including adding a single mainline binding node — triggers an immediate "Can't get fdt" boot failure. Standard postmarketOS porting assumes you can pass an arbitrary DTB to the kernel. On this device, that assumption is false.
 
-*Competency Highlight: Bootloader Development & Chain of Trust Subversion*
-*Navigating proprietary secure boot environments requires a deep understanding of the bootchain's verification sequence. By identifying the exact moment SBOOT relinquishes control, I was able to architect a multi-stage handover that satisfies the vendor's security requirements while simultaneously injecting a custom, unprivileged execution environment. This "Shim" method proved to be the foundational breakthrough that unblocked all subsequent kernel development, turning a locked-down device into a viable R&D platform.*
+The solution was a custom build of [`lk2nd`](https://github.com/msm8916-mainline/lk2nd) configured to carry the original stock QCDT image (containing Samsung's unmodified firmware DTBs) inside the boot image. SBOOT validates these "Golden" DTBs and allows execution. Once `lk2nd` has control, it loads our mainline-compatible custom DTS from the `userdata` partition via `extlinux.conf`, completely bypassing SBOOT's DTB checks.
+
+During development, a two-stage "shim" variant was used to iterate faster: Stage 1 was a minimal `lk2nd` build purely for satisfying SBOOT, and Stage 2 (packed as the ramdisk) was a full `lk2nd` with the custom DTS bundled inside. This let us change the DTS without reassembling the SBOOT-facing image on every iteration. Once the boot architecture was stable, the shim was consolidated into the single-stage approach used today.
+
+The first successful boot to a postmarketOS login shell (`v96 milestone`) was confirmed in this era — USB networking at `172.16.42.1`, initramfs handoff complete.
+
+> **Continues in:** [Era 3 — 32-to-64 Bit Handover](era3_handover.md)
+
+> **Technical reference:** [Bootloader & TrustZone Architecture](../bootloader_and_trustzone.md) (full SBOOT bypass and shim mechanics)

@@ -1,9 +1,17 @@
 # Era 3: 32-to-64 Bit Handover & Architectural Debugging (April 2026)
 
-With a stable bootloader in place, the primary challenge shifted to the architectural transition from the 32-bit `lk2nd` environment to the 64-bit AArch64 Linux kernel. This handover was initially plagued by silent resets and hardware hangs that eluded standard serial debugging. To gain visibility into the pre-kernel state, I implemented a "Pixel Marker" diagnostic system—a bare-metal tracing technique that writes raw color bands directly to the physical framebuffer. By stripping away all complex C functions and operating entirely with the MMU and caches disabled, I could trace the execution flow through the critical Secure Monitor Call (SMC) that triggers the jump to the 64-bit world.
+With a working bootloader, the challenge shifted to the architectural transition itself: `lk2nd` runs as 32-bit ARM, but the mainline Linux kernel runs as 64-bit AArch64. The handover is performed via a Secure Monitor Call (`SMC ID 0x32000012`), which asks TrustZone to jump to the kernel entry point at a given physical address.
 
-### Bypassing TrustZone XPUs
-The pixel trace revealed a persistent hang at the threshold of the TrustZone jump. Systematic testing indicated that the MSM8917’s TrustZone implementation utilizes Memory Protection Units (XPU) to block the execution of code or the reading of parameters located within the bootloader’s own memory region. The final breakthrough came when I relocated the 64-bit jump stub and the SCM parameters to standard High-Level OS (HLOS) memory at `0x80000000`. This strategic relocation bypassed the XPU restrictions, successfully achieving the first confirmed jump into the 64-bit kernel and resolving the "Red Barrier" that had blocked progress for weeks.
+This handover was initially plagued by silent resets — the device would power-cycle with no ramoops output, no serial logs, nothing. The core problem: the MSM8917's TrustZone implementation uses Memory Protection Units (XPUs) to block execution of code or parameter access from the bootloader's own memory region (`0x8F6xxxxx`). The kernel was never being reached because the SCM call parameters were being placed in blocked memory.
 
-*Competency Highlight: AArch64 Architectural Debugging & TrustZone Analysis*
-*Debugging at the instruction-set boundary requires a granular understanding of CPU state transitions and exception levels. The development of the "Pixel Marker" system allowed for deterministic tracing in an environment where no other diagnostic tools could function. Furthermore, the analysis of XPU-induced hangs demonstrates a high-level competency in navigating SoC-specific security architectures, enabling the successful coordination of the complex state handoff required for modern AArch64 Linux platforms.*
+### The Pixel Marker System
+
+With no serial port available during the TrustZone transition, debugging required an alternative approach: a bare-metal framebuffer trace system. Solid colour bands were written directly to the physical splash framebuffer (`0xa8000000`) using raw 32-bit register writes — no C library, no function calls, no stack — allowing execution flow to be traced visually after each boot attempt.
+
+The colour sequence confirmed exactly where execution stalled, and identified that the SCM jump stub and its parameters needed to be relocated to standard HLOS memory at `0x80000000` before the call was issued. Once relocated, the XPU checks passed, and the first confirmed jump into the 64-bit kernel succeeded.
+
+A second issue discovered during this phase: `lk2nd` was failing to construct a valid `/memory` node in the Device Tree before the handover. The fix required explicitly creating both `/memory` and `/chosen` nodes inside `lk2nd` prior to the SMC call, which `libfdt` then required to proceed.
+
+> **Continues in:** [Era 4 — The Great Shield & System Stabilization](era4_stabilization.md)
+
+> **Technical reference:** [Bootloader & TrustZone Architecture](../bootloader_and_trustzone.md) (full SCM parameter table, pixel marker trace log)

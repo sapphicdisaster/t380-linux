@@ -2,7 +2,7 @@
 pkgname=device-samsung-gta2swifi
 pkgdesc="Samsung Galaxy Tab A 8.0 (2017) package"
 pkgver=1
-pkgrel=145
+pkgrel=148
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -45,7 +45,8 @@ source="deviceinfo
         xfce4-panel.xml
         xfwm4.xml
         90-gta2swifi-iio.rules
-        firmware/usbpd/s2mm005.bin"
+        s2mm005.bin
+        samsung-gta2swifi.files"
 build() {
 	devicepkg_build $startdir $pkgname
 }
@@ -77,10 +78,12 @@ package() {
 	install -Dm644 "$srcdir"/90-gta2swifi-iio.rules \
 		"$pkgdir"/usr/lib/udev/rules.d/90-gta2swifi-iio.rules
 	install -Dm644 "$srcdir"/s2mm005.bin \
-		"$pkgdir"/lib/firmware/usbpd/s2mm005.bin
+		"$pkgdir"/usr/lib/firmware/usbpd/s2mm005.bin
+	install -Dm644 "$srcdir"/samsung-gta2swifi.files \
+		"$pkgdir"/usr/share/mkinitfs/files/90-samsung-gta2swifi.files
 	}
 sha512sums="
-b21a6d1904d500e4b9c25f481a7e1c96f7cfafc382249a6c1d18a3cac0b56a17e0e37cc0acc426d6d0b1c0270725bc8041029328b60e013620112875648d992e  deviceinfo
+72ee5afbd628557f993de21814fcdb439879bc33ecd680e58bb1918e95ea713d2eeb1d6a066bbc82f75616691b3bba229ce67d361b4fbd042fa41b67baac8ba5  deviceinfo
 691a3027164f4933e2b6cb60f3b676d05a2b0595eaae6395a841061ea672635089d3d0f1e30beea36472bbfc66152fdee0c858442c5b1853cff4baf54ae18f5f  WCNSS_qcom_wlan_nv.bin
 fb92214f928143228c0683934342ceff11f19bec0581684e98e155262bed03f51c21a21881ec03316f917c127b607a2943efea4847b908f1c02864a1e507fb50  WCNSS_cfg.dat
 0fed5c6d3ca97e28d17a057e4286fe065894efe2e9e31414c44efc552f87024656cdc9ca60fd6cb3fd8e67902d1a2804c66a32b80953c5565bb5962aa5424e07  WCNSS_wlan_dictionary.dat
@@ -94,4 +97,5 @@ fbad043d2bfef313f76e1cbb53cb2cd465cec3678b3d240052b0ad7b3958f5441ba6f4b789bcf9e2
 81a687bba5639189b45edf519c1a4e326771e4fecd25361806185ae4ac3d5a0c0295437ad947f93097c7669a68002f87158b309c1626cbaa06a2e3d985191316  xfwm4.xml
 6b2e344fb919b4e4aa507ee5aa75b6c53c9d671c25363af9792c27619c99753dacfd5b36d1355e0b38c7587055d99aa5f7fddd19c188413571cb794a5910df32  90-gta2swifi-iio.rules
 fb1901b4ef8a7d66f71d3557fc0996aaf999a3ae3ccf3a55e9ca298a0b026edcb63b544d3b47e76c089ad015bdbaef099124720925370ffd731579b5e9b549e0  s2mm005.bin
+c70b48596ba7aa46be625002017f522082a9e94edb987a4c89ee1813b74d01284174b39d4134ae40c8eade71492599812c4a209569fa07570d6c640e70d43c84  samsung-gta2swifi.files
 "

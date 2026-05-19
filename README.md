@@ -1,47 +1,155 @@
-# PostmarketOS Mainline Port for Samsung Galaxy Tab A 8.0 (2017) - SM-T380
+# PostmarketOS Mainline Port — Samsung Galaxy Tab A 8.0 (2017) SM-T380
 
-This repository documents the comprehensive journey and source configurations for porting PostmarketOS (mainline) to the Samsung Galaxy Tab A 8.0 2017 (gta2swifi/apq8017).
+**Device codename:** `gta2swifi` | **SoC:** Qualcomm MSM8917 (Snapdragon 425) | **Target OS:** postmarketOS (mainline Linux)
 
-> **Note:** Binary boot images are too large for GitHub and are hosted externally. [Download them here](#) *(insert Mega.nz link here)*.
-
-## 1. Introduction
-The Samsung SM-T380 is based on the Qualcomm MSM8917 (Snapdragon 425) platform. This port replaces the legacy Android kernel with a close-to-mainline Linux kernel, utilizing the `lk2nd` bootloader to bridge the gap between Samsung's proprietary boot flow and standard Linux booting.
-
-## 2. Current Status
-**Status:** Bootable with functional UI and Networking.
-- **Working:** Display (XFCE), Touchscreen, eMMC, USB Networking (Gadget), Wi-Fi (WCNSS), bluetooth.
-- **In Progress:** Peripheral integration (I2C, Fuel Gauge, S2MM005 CCIC Type-C controller). Audio control. 
-
-## 3. The `lk2nd_void` Boot Architecture
-Samsung's Secure Bootloader (SBOOT) performs rigorous checks on the DTB. Early iterations of this port used a complex dual-stage shim to bypass this by first loading a monolithic dtb ported from the stock device tree, then bootstrapping a clean(ish) custom dtb. That second dtb evolved into my primary one.
-
-We now use a **single-stage `lk2nd` image**:
-- The bootloader satisfies SBOOT by bundling a Multi-DTB QCDT Image containing original stock firmware DTBs (i refer to these as "Golden" signatures in my docs).
-- `lk2nd` intercepts the boot process, providing a standard Fastboot interface and loading our **Custom Monolithic DTB** (`gta2swifi_pmos_manual.dts`).
-- This bypasses SBOOT's strict hardware/magic-bit verification while granting full access to standard Linux boot protocols.
-
-## 4. Build & Deployment
-The build system relies on `pmbootstrap`. Scripts are provided to show the build sequence:
-
-1. Copy `pmbootstrap.cfg` to your environment (edit paths as needed).
-2. Run `./scripts/rebuild_all.sh` to compile the kernel, device package, and assemble the rootfs. //needs update to new orchestrator
-3. Flash using `./scripts/flash_all.sh`
-
-### Flashing Strategy
-- **boot**: Houses the `lk2nd_void` shim boot image (`boot.img`). //note has its own dtb to pass SBOOT
-- **system**: Houses the postmarket boot image.
-- **userdata**: Houses the full PostmarketOS rootfs image (`samsung-gta2swifi-root.img`). `lk2nd` reads `extlinux.conf` from this partition to boot the mainline kernel.
-
-## 5. Documentation & Forensics
-The `documentation/` folder contains a wealth of forensic debugging logs, memory maps, and technical deep-dives from the porting process. //note - pare down for release, moving docs to archive, and re-writing a comprehensive subset with distilled knowledgebase.
-/* move to my personal readme
-Start with:
-- **[documentation/start_here.md](documentation/start_here.md)** — Project navigation.
-- **[documentation/index.md](documentation/index.md)** — Chronological index of all research documents.
-- **[documentation/memory_map.md](documentation/memory_map.md)** — Critical memory regions (including the TrustZone "Danger Zone").
-*/
-## 6. License
-This port and its accompanying documentation are released under the [GPLv3 License](LICENSE) (or the applicable GPL license of the mainline Linux kernel). //note - check!
+> Boot images are too large for GitHub and are hosted externally.
+> [Download pre-built images here](#) *(link will be active on first public release)*
 
 ---
-*For detailed technical resolutions, see the `documentation/` directory.*
+
+## What this is
+
+This repository contains the device tree source, kernel configuration fragments, build scripts, and porting documentation for a mainline Linux port to the **Samsung Galaxy Tab A 8.0 (2017)**. The goal: give a perfectly functional 2015 tablet a second life running a real, up-to-date Linux kernel instead of its abandoned Android 9 installation.
+
+The MSM8917 is not an officially mainlined platform. There were no postmarketOS device trees, no upstream DTS, and no prior community work to lean on — only the vendor kernel source released under Samsung's Open Source obligations, a cross-referenced Xiaomi Rolex DTS, and a lot of empirical testing. Every working subsystem here was reverse-engineered from first principles.
+
+For the full technical story, start with the **[documentation index](documentation/index.md)**.
+
+---
+
+## Current Status
+
+| Subsystem | Status | Notes |
+|---|---|---|
+| Boot (standalone eMMC) | ✅ Working | Single-stage `lk2nd_void` |
+| Display (XFCE desktop) | ✅ Working | Custom DRM panel driver (`s6d7aa0x11`) |
+| Touchscreen | ✅ Working | STMFTS — required Samsung-specific protocol port |
+| Hardware Buttons | ✅ Working | Power, Vol+/− mapped via `gpio-keys` |
+| USB Networking | ✅ Working | MAC-locked for stable SSH, survives rootfs pivot |
+| Wi-Fi | ✅ Working | WCN3660B via WCNSS — required deep calibration handshake work |
+| Bluetooth | ✅ Working | Staged platform population to satisfy Samsung firmware ordering |
+| Power Management | ✅ Working | SM5703 MFD: charger, fuel gauge, MUIC all probing |
+| Auto-rotation | ✅ Working | Accelerometer-driven userspace service (`aut0rotate`) |
+| Audio | 🔧 In Progress | ASoC/ALSA DTS bindings drafted, not yet verified |
+| USB Host (OTG) | 🔧 In Progress | MUIC role-switching implemented, VBUS boost pending |
+| S2MM005 (USB-C PD) | 🔧 In Progress | Firmware loads; final verify step failing (I2C bus anomaly suspected) |
+
+---
+
+## The Engineering Challenge
+
+Getting Linux running on this tablet required solving several interlocking problems that don't appear in standard porting guides:
+
+**Samsung's SBOOT** performs a cryptographic check on the Device Tree Blob before allowing execution. Any modification — including adding a single mainline node — produces an immediate boot failure. This was bypassed by implementing a custom build of `lk2nd` that satisfies SBOOT's QCDT validation using original stock firmware DTBs, then loads our mainline-compatible DTS at runtime.
+
+**The 32→64-bit TrustZone handover** from `lk2nd` (32-bit ARM) to the Linux kernel (AArch64) is governed by a Secure Monitor Call (`0x32000012`) whose parameters must be relocated to standard HLOS memory before the call is issued — the MSM8917's TrustZone Memory Protection Units block execution from the bootloader's own memory range. Debugging this required implementing a bare-metal "Pixel Marker" trace system that writes colour bands directly to the physical framebuffer, since no serial port is available during the transition.
+
+**The memory layout** is a minefield. The MSM8917 has a large block of RAM (`0x85a00000–0xaf980000`) that must be carefully carved into TrustZone regions, IPC shared memory holes, modem firmware space, and ramoops — all marked `no-map` in the device tree. Getting this wrong results in silent corruption of the Qualcomm IPC stack and system-wide deadlocks.
+
+**Every peripheral had a quirk.** The WCNSS Wi-Fi calibration handshake has a protocol deadlock in the mainline driver that required patching. The SM5703 fuel gauge uses little-endian byte ordering (atypical for I2C power devices). The bit-banged I2C buses had a systematic 1-bit right-shift caused by RC rise-time latency. The display framebuffer starts at a non-page-aligned offset (`0xa80006a8`) requiring a split reservation strategy.
+
+---
+
+## Boot Architecture
+
+The tablet boots via a **single-stage `lk2nd_void` image** flashed to the `boot` partition:
+
+1. Samsung's SBOOT verifies the boot image using a Multi-DTB QCDT table that contains the original stock firmware DTBs ("Golden signatures"). The check passes.
+2. `lk2nd` intercepts control, providing a standard Fastboot interface.
+3. `lk2nd` loads `extlinux.conf` from the `userdata` partition and boots our **custom monolithic DTS** (`gta2swifi_pmos_manual.dts`), bypassing SBOOT's strict DTB verification entirely.
+
+The postmarketOS root filesystem lives on the `userdata` partition. The `system` partition is unused.
+
+> The two-stage "shim" architecture documented in the project history was a development tool used to iterate on the DTS while determining exactly what SBOOT accepted. It is retired; the single-stage approach above is the current and final boot flow.
+
+---
+
+## Build & Deploy
+
+The build pipeline uses **`buildcontrol.sh`**, a task-based orchestrator around `pmbootstrap`.
+
+### Prerequisites
+- `pmbootstrap` installed and in `$PATH`
+- `$WORKSPACE_ROOT` set to the directory containing this repository and the `linux-msm89x7` kernel source
+- `pmbootstrap.cfg` configured (copy from repo root, edit `$WORKSPACE_ROOT` references)
+
+### Build
+
+```bash
+# Full clean rebuild (recommended for first build)
+./scripts/buildcontrol.sh zap checksum sync index build install export
+
+# Incremental rebuild (kernel changes only)
+./scripts/buildcontrol.sh sync build install export
+
+# Individual tasks
+./scripts/buildcontrol.sh build        # compile kernel + device packages
+./scripts/buildcontrol.sh install      # generate rootfs + initramfs
+./scripts/buildcontrol.sh export       # copy images to ./images/
+```
+
+### Flash
+
+```bash
+./scripts/flash_all.sh
+```
+
+**Partition layout:**
+| Partition | Contents |
+|---|---|
+| `boot` | `lk2nd_void` shim image (`boot.img`) — contains stock QCDT to satisfy SBOOT |
+| `system` | PostmarketOS kernel boot image |
+| `userdata` | Full postmarketOS root filesystem; `lk2nd` reads `extlinux.conf` from here |
+
+---
+
+## Documentation
+
+The `documentation/` directory contains technical deep-dives distilled from 40+ research sessions. Start here:
+
+- **[documentation/index.md](documentation/index.md)** — Project eras, capability summary, and links to all technical references.
+
+### Key references
+
+| Topic | Document |
+|---|---|
+| Bootloader & TrustZone architecture | [`bootloader_and_trustzone.md`](documentation/bootloader_and_trustzone.md) |
+| Hardware analysis & memory map | [`hardware_analysis.md`](documentation/hardware_analysis.md) |
+| Kernel mainlining & driver porting | [`kernel_mainlining.md`](documentation/kernel_mainlining.md) |
+| Chronological research log | [`timeline.md`](documentation/timeline.md) *(in workspace docs)* |
+
+Raw research logs, ramoops captures, and historical boot images live in the `archive/` directory of the development workspace. They are preserved for reference but are not part of this repository.
+
+---
+
+## Repository Layout
+
+```
+t380-linux/
+├── gta2swifi_pmos_manual.dts     # Active device tree source (primary development file)
+├── gta2swifi_wcnss_pronto.dtsi   # WCNSS/Wi-Fi device tree include
+├── pmbootstrap.cfg               # pmbootstrap configuration (edit paths before use)
+├── device-APKBUILD               # Alpine package build for device package
+├── linux-APKBUILD                # Alpine package build for kernel
+├── deviceinfo                    # postmarketOS device metadata
+├── documentation/                # Technical deep-dives and project narrative
+│   ├── index.md                  # Start here
+│   ├── bootloader_and_trustzone.md
+│   ├── hardware_analysis.md
+│   ├── kernel_mainlining.md
+│   └── eras/                     # Per-era narrative docs
+└── scripts/                      # Build and flash scripts
+    ├── buildcontrol.sh           # Primary build orchestrator
+    ├── flash_all.sh              # Heimdall flash script
+    └── rebuild_all.sh            # Legacy sequential build (preserved)
+```
+
+---
+
+## License
+
+The device tree source, build scripts, and documentation in this repository are released under the **GNU General Public License v2.0 only** (`GPL-2.0-only`), consistent with the mainline Linux kernel.
+
+The custom DRM panel driver (`panel-samsung-s6d7aa0x11.c`) and any other kernel driver code submitted against the mainline kernel tree inherits the `GPL-2.0-only` license of the kernel itself.
+
+See [`LICENSE`](LICENSE) for the full license text.

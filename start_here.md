@@ -14,16 +14,17 @@ Quick navigation for contributors and AI agents. Read top-to-bottom on first vis
 
 ## Build & Deploy
 
-The build pipeline uses `rebuild_all.sh` with stages 0–4, and deployment uses `flash_all.sh`.
+The build pipeline uses the task-based `buildcontrol.sh` orchestrator for flexible, clean builds. The legacy `rebuild_all.sh` is preserved for compatibility. Deployment uses `flash_all.sh`.
 
 | Step | Command | What it does |
 |------|---------|--------------|
-| Build | `./rebuild_all.sh` (stages 0–4) | Builds kernel, device package, and boot image |
+| Build | `./buildcontrol.sh` | Task-based build of kernel, device package, and boot image |
+| Legacy Build | `./rebuild_all.sh` (stages 0–4) | Sequential build script |
 | Deploy | `./flash_all.sh` | Flashes the built image to device |
 
+- **Orchestrator Guide**: [documentation/build_control.md](documentation/build_control.md)
 - **Kernel APKBUILD**: `pmbootstrap_work/pmaports/device/testing/linux-postmarketos-qcom-msm8917/APKBUILD`
 - **Device APKBUILD**: `pmbootstrap_work/pmaports/device/testing/device-samsung-gta2swifi/APKBUILD`
-- **Build reference**: [documentation/build_commands.md](documentation/build_commands.md)
 
 ---
 
