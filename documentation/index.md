@@ -1,55 +1,69 @@
-# Documentation Index — Samsung gta2swifi (SM-T380) PostmarketOS Port
+# SM-T380 (gta2swifi) Porting Journey: Bare Metal to Linux Tablet
 
-All documents in the `documentation/` folder, ordered **chronologically** (oldest → newest). Each entry includes a one-line summary and the document path.
+This document chronicles the exhaustive reverse-engineering and mainlining effort for the Samsung Galaxy Tab A 8.0 (2017), a device powered by the Qualcomm MSM8917 SoC. The project represents a fundamental transition from a heavily restricted, vendor-locked Android environment to a fully functional postmarketOS installation running a modern mainline Linux kernel. Navigating this path required more than simple driver porting; it necessitated a deep-stack investigation into the device's silicon-level behavior, from bypassing the rigid constraints of Samsung's Secure Boot (SBOOT) to reverse-engineering the proprietary TrustZone handover mechanisms that govern the transition from 32-bit bootloaders to 64-bit kernels. Each milestone—from the first stable framebuffer to the stabilization of the high-speed interconnects—was achieved through a rigorous process of empirical testing and architectural deduction.
 
-> This port targets the **Samsung Galaxy Tab A 8.0 (2017) SM-T380** running mainline Linux via PostmarketOS on the Qualcomm MSM8917 SoC.
+*Competency Highlight: Reverse-Engineering & Architectural Analysis*
+*The success of this port was predicated on the ability to interpret legacy vendor blobs and extract meaning from undocumented hardware states where traditional documentation was non-existent. By systematically auditing the behavioral patterns of Samsung's SBOOT and analyzing the TrustZone memory protection units (XPU), I was able to design and implement a non-standard two-stage bootloader solution—the lk2nd shim. This specialized workaround allowed for the subversion of secure boot constraints, granting unprivileged control over the hardware without compromising the chain of trust required for initial execution, ultimately enabling the execution of unsigned mainline payloads.*
 
-For a narrative walkthrough of the project's progression, see [`timeline.md`](timeline.md).
+## Era 1: Initial Bringup & Hardware Verification (January 2026)
+
+The project began with the critical task of verifying the underlying hardware platform and mapping the physical environment of the MSM8917. Before any kernel code could be written, it was necessary to confirm the component IDs and voltage rails that differ between the various Samsung regional variants. Utilizing a TWRP-based recovery environment, I performed a series of low-level probes using `i2cdetect` and sysfs audits to confirm the identity of the primary peripherals, including the touchscreen, fuel gauge, and MUIC. This initial research phase also involved extracting the legacy Device Tree Blobs (DTB) from the stock firmware to analyze the vendor's clock and regulator configurations—data that would serve as the "Source of Truth" for the mainline implementation.
+
+*Competency Highlight: Hardware Probing & Environment Mapping*
+*Effective hardware mainlining starts at the physical layer. By utilizing pre-existing recovery environments like TWRP as a diagnostic bridge, I was able to verify hardware addresses and regulator states directly from the shell. This empirical verification ensured that the subsequent Device Tree development was grounded in observed hardware reality rather than theoretical vendor specifications, preventing the potential for hardware damage due to misconfigured voltage rails during early bring-up.*
+
+### The First Stable Framebuffer
+One of the earliest and most significant hurdles was the "static/snow" display issue. The device's MIPI-DSI panel required a highly specific initialization sequence and precise timing tuning that the generic simple-framebuffer could not provide. To resolve this, I implemented a custom DRM panel driver (`panel-samsung-s6d7aa0x11.c`) based on timing parameters reverse-engineered from the vendor DTB. This driver included the necessary MIPI sequences for power management and reset delays (20ms assert / 120ms deassert), eventually producing the first stable framebuffer and confirming that the display pipeline was fully under our control.
+
+## Era 2: The SBOOT/lk2nd Breakthrough (The Shim) (February 2026)
+
+Progress was nearly halted by the absolute strictness of Samsung’s SBOOT bootloader, which performed rigorous signature and magic-bit verification on the Device Tree Blob (DTB). Any modification to the DTB—essential for mainline hardware support—resulted in an immediate "Can't get fdt" error and boot failure. To subvert this restriction, I developed a two-stage "Shim" boot strategy. Stage 1 consists of a minimal `lk2nd` build that utilizes the original, unmodified stock QCDT image to satisfy SBOOT’s early checks. This shim then detects a secondary payload (Stage 2) packed as a ramdisk, which contains the full `lk2nd` binary and our custom monolithic DTB. Because Stage 2 is launched by our own code rather than the secure bootloader, it effectively bypasses the signature checks, allowing us to initialize the hardware with full authority.
+
+*Competency Highlight: Bootloader Development & Chain of Trust Subversion*
+*Navigating proprietary secure boot environments requires a deep understanding of the bootchain's verification sequence. By identifying the exact moment SBOOT relinquishes control, I was able to architect a multi-stage handover that satisfies the vendor's security requirements while simultaneously injecting a custom, unprivileged execution environment. This "Shim" method proved to be the foundational breakthrough that unblocked all subsequent kernel development, turning a locked-down device into a viable R&D platform.*
+
+## Era 3: 32-to-64 Bit Handover & Architectural Debugging (April 2026)
+
+With a stable bootloader in place, the primary challenge shifted to the architectural transition from the 32-bit `lk2nd` environment to the 64-bit AArch64 Linux kernel. This handover was initially plagued by silent resets and hardware hangs that eluded standard serial debugging. To gain visibility into the pre-kernel state, I implemented a "Pixel Marker" diagnostic system—a bare-metal tracing technique that writes raw color bands directly to the physical framebuffer. By stripping away all complex C functions and operating entirely with the MMU and caches disabled, I could trace the execution flow through the critical Secure Monitor Call (SMC) that triggers the jump to the 64-bit world.
+
+### Bypassing TrustZone XPUs
+The pixel trace revealed a persistent hang at the threshold of the TrustZone jump. Systematic testing indicated that the MSM8917’s TrustZone implementation utilizes Memory Protection Units (XPU) to block the execution of code or the reading of parameters located within the bootloader’s own memory region. The final breakthrough came when I relocated the 64-bit jump stub and the SCM parameters to standard High-Level OS (HLOS) memory at `0x80000000`. This strategic relocation bypassed the XPU restrictions, successfully achieving the first confirmed jump into the 64-bit kernel and resolving the "Red Barrier" that had blocked progress for weeks.
+
+*Competency Highlight: AArch64 Architectural Debugging & TrustZone Analysis*
+*Debugging at the instruction-set boundary requires a granular understanding of CPU state transitions and exception levels. The development of the "Pixel Marker" system allowed for deterministic tracing in an environment where no other diagnostic tools could function. Furthermore, the analysis of XPU-induced hangs demonstrates a high-level competency in navigating SoC-specific security architectures, enabling the successful coordination of the complex state handoff required for modern AArch64 Linux platforms.*
+
+## Era 4: The Great Shield & System Stabilization (May 2026)
+
+Reaching the kernel was only the first step toward a functional tablet. Early userspace performance was crippled by high load averages (10.0+), D-Bus timeouts, and random system deadlocks. Through a meticulous audit of the Ramoops logs and memory maps, I identified that the kernel was inadvertently clobbering proprietary Qualcomm Inter-Processor Communication (IPC) regions. Specifically, the "Smem" hole at `0x86300000` was being treated as general-purpose RAM, leading to corruption of the hardware mailbox states. To resolve this, I architected "The Great Shield"—a comprehensive memory reservation strategy that formally isolated these "Danger Zones" within the Device Tree, ensuring that the kernel respects the strict boundaries required for SoC stability.
+
+### Network Recovery & Userspace Responsiveness
+With the memory overlaps resolved, system performance normalized, allowing for the stabilization of the USB networking stack. Frequent interface drops during the rootfs pivot were traced to NetworkManager conflicts and randomized MAC addresses. I implemented a MAC-locking strategy and custom NetworkManager configurations to ensure a persistent SSH link throughout the boot sequence. This stabilized connectivity enabled the final push into peripheral integration, including the bring-up of the Silicon Mitus SM5703 MUIC and the STMFTS touchscreen, transforming the device from a headless research board into a responsive Linux tablet.
+
+*Competency Highlight: Advanced Memory Management & System Orchestration*
+*Maintaining system stability on complex SoCs requires an expert-level understanding of shared memory architectures and inter-processor communication. By designing "The Great Shield," I demonstrated the ability to diagnose and mitigate low-level resource contention that typically plagues experimental ports. This phase of the project also highlighted my proficiency in Linux system orchestration—managing the complex interplay between kernel drivers, initramfs scripts, and userspace daemons to deliver a cohesive and stable end-user experience.*
+
+## Current Capabilities & Technical Summary
+
+The SM-T380 port has progressed from a non-booting "brick" to a functional postmarketOS installation. The comparison below highlights the technical evolution of the project:
+
+| Feature | Initial Success (v96) | Current State (Active) |
+|---|---|---|
+| **Boot Mode** | `fastboot boot` only | Standalone eMMC Boot |
+| **Kernel** | AArch64 (Early Handover) | AArch64 (Stable + Shielded) |
+| **Display** | Static/Snow (SimpleFB) | Centered Console (Custom DRM) |
+| **Touch** | Non-Functional | STMFTS (I2C2) Verified |
+| **Networking** | Unstable USB | Stable USB (MAC-Locked) |
+| **Wireless** | Disabled | WCNSS Firmware Linked |
 
 ---
 
-## Index
+## Technical Deep-Dives
 
-| # | File | Date | Summary |
-|---|------|------|---------|
-| 1 | [`snow_summary.md`](snow_summary.md) | 2026-01-13 | Session notes from resolving the initial "snow/static" display issue; covers custom DRM panel driver work and device tree timing tuning. |
-| 2 | [`dts_porting_plan.md`](dts_porting_plan.md) | 2026-01-22 | Strategy and file inventory for migrating the device tree from the stock Samsung kernel to a mainline-compatible DTS. |
-| 3 | [`build_troubleshooting.md`](build_troubleshooting.md) | 2026-01-28 | Catalogue of `pmbootstrap` and chroot build failures with their resolutions; covers sccache, dependency, and kernel config sync issues. |
-| 4 | [`build_commands.md`](build_commands.md) | 2026-02-01 | Instructions for building the kernel package and assembling boot images. |
-| 5 | [`success_v96.md`](success_v96.md) | 2026-02-22 | **Milestone doc.** Records the first successful boot to a postmarketOS login shell (build v96), confirming working USB networking and initramfs handoff. |
-| 6 | [`clock_porting_strategy.md`](clock_porting_strategy.md) | 2026-02-24 | Planning document for porting Samsung-specific RPM clocks (`RPM_SMD_*`) to mainline clock bindings. |
-| 7 | [`strategy_3prong.md`](strategy_3prong.md) | 2026-02-25 | Defines three parallel tracks (Ramoops, eMMC boot, USB gadget) required to achieve a fully debuggable and functional system. |
-| 8 | [`usb_reproduction_plan.md`](usb_reproduction_plan.md) | 2026-02-25 | Isolates why the USB gadget (`ncm.usb0`) initialises in initramfs but fails host enumeration, despite `ci_hdrc` probing successfully. |
-| 9 | [`rpm_apcs_investigation.md`](rpm_apcs_investigation.md) | 2026-03-11 | Cross-references Xiaomi Rolex (MSM8917) DTS to confirm correct APCS mailbox and RPM remoteproc configuration for the T380. |
-| 10 | [`memory_map.md`](memory_map.md) | 2026-03-13 | Reference for the device's physical RAM layout, probed via `fastboot oem debug readl`; essential for reserved-memory shielding. |
-| 11 | [`wcnss_porting_plan.md`](wcnss_porting_plan.md) | 2026-03-13 | Strategy for bringing up the WCN3660B wireless subsystem: firmware memory regions, regulator names, and clock IDs from the vendor DTS dump. |
-| 12 | [`connectivity.md`](connectivity.md) | 2026-04-08 | **⚠️ Mega-doc (~30KB).** Large consolidated reference covering USB gadget/host, WCNSS Wi-Fi, and Bluetooth subsystem status and investigations. |
-| 13 | [`wcnss_research_2026_04_17.md`](wcnss_research_2026_04_17.md) | 2026-04-17 | Research log for WCNSS builds #88–#91; resolved clock acquisition, confirmed WCN3660B chip ID (`0x0400`), traced 30s NV calibration hang. |
-| 14 | [`dts_regression_analysis.md`](dts_regression_analysis.md) | 2026-04-20 | Tracks DTS regressions across revisions and establishes a bisection strategy to identify which node change broke display/touch stability. |
-| 15 | [`usb_research_2026_04_25.md`](usb_research_2026_04_25.md) | 2026-04-25 | Fixes a USB networking regression caused by a dangling `extcon` reference; restores the MUIC hardware node and USB PHY property alignment. |
-| 16 | [`storage_boot_research.md`](storage_boot_research.md) | 2026-04-25 | Research into enabling standalone eMMC boot for postmarketOS; documents the gap between working `fastboot boot` and failing storage boots. |
-| 17 | [`research_64bit_handover.md`](research_64bit_handover.md) | 2026-04-27 | Documents the SCM Milestone call that transitions from the 32-bit `lk2nd` bootloader to a 64-bit AArch64 Linux kernel. |
-| 18 | [`research_det_2026_04_27.md`](research_det_2026_04_27.md) | 2026-04-28 | Confirms the "Golden Baseline" via `fastboot boot` and identifies the smoking-gun difference between working and failing eMMC boot paths. |
-| 19 | [`codebase_audit.md`](codebase_audit.md) | 2026-04-29 | Full audit of the out-of-tree kernel source — inventories custom drivers, patches, and config fragments in the porting tree. |
-| 20 | [`scm_aarch64_handover.md`](scm_aarch64_handover.md) | 2026-04-29 | Detailed write-up of the AArch64 transition: SMC call sequence, TrustZone register protocol, and the role of `lk2nd` as the 32-bit shim. |
-| 21 | [`research_boot_failure_2026_04_29.md`](research_boot_failure_2026_04_29.md) | 2026-04-30 | Post-mortem of a blue-screen hang after `lk2nd` reaches `FINAL_JUMP_START` with no kernel ramoops, pointing to a pre-kernel handover fault. |
-| 22 | [`research_standalone_boot_2026_05_01.md`](research_standalone_boot_2026_05_01.md) | 2026-05-01 | Identifies why `fastboot continue` (eMMC) fails with `ERR_DT_MEM_OFF` in ramoops while `fastboot boot` works. |
-| 23 | [`wcnss_restoration_plan.md`](wcnss_restoration_plan.md) | 2026-05-02 | Cautious re-enablement plan for WCNSS after the Great Shield memory fix; avoids regressing display/touch stability on shared power rails. |
-| 24 | [`wcnss_integration_details.md`](wcnss_integration_details.md) | 2026-05-02 | Concrete DTS changes for Phase 4 WCNSS integration: APCS mailbox node, SMD-edge child, and WCNSS control bindings. |
-| 25 | [`network_debug_plan.md`](network_debug_plan.md) | 2026-05-02 | Plan to restore stable USB networking post-initramfs handoff, lock gadget MAC addresses, and add an on-device terminal emulator. |
-| 26 | [`regulator_map.md`](regulator_map.md) | 2026-05-02 | Reference table mapping PMIC (PM8937/PM8917) regulators to hardware components with required voltage and current settings. |
-| 27 | [`hardware_buttons_investigation.md`](hardware_buttons_investigation.md) | 2026-05-04 | GPIO mapping for the hardware buttons (Power, Vol+, Vol−) for use with the standard `gpio-keys` kernel driver. |
-| 28 | [`audio_implementation_plan.md`](audio_implementation_plan.md) | 2026-05-07 | Implementation plan for bringing up audio on the T380; covers ALSA/ASoC driver requirements and DTS codec bindings. |
-| 29 | [`accelerometer_investigation.md`](accelerometer_investigation.md) | 2026-05-07 | GPIO and I2C mapping investigation for the onboard accelerometer sensor. |
-| 30 | [`i2c_bit_shift_anomaly.md`](i2c_bit_shift_anomaly.md) | 2026-05-07 | Root-cause analysis of a systematic 1-bit right-shift on bit-banged I2C buses; fix is to increase `delay-us` to allow pull-up RC rise time. |
-| 31 | [`sm5703_power_investigation.md`](sm5703_power_investigation.md) | 2026-05-07 | Discovers the SM5703 fuel gauge uses Little Endian byte ordering — atypical for I2C power devices — and corrects the `regmap_config`. |
-| 32 | [`technical_findings_summary.md`](technical_findings_summary.md) | 2026-05-07 | Condensed summary of key hardware-specific findings for the SM-T380, including the I2C bit-shift anomaly and I2C bus ghosting. |
-| 33 | [`usb_host_implementation.md`](usb_host_implementation.md) | 2026-05-08 | Strategy and driver modifications for enabling USB Host (OTG) mode via SM5703 MUIC extcon and VBUS boost regulator. |
-| 34 | [`sm5703_investigation.md`](sm5703_investigation.md) | 2026-05-09 | Full hardware overview of the SM5703 MFD: charger (I2C), fuel gauge (`0x71`), MUIC (`0x25`), and regulator subsystems. |
-| 35 | [`usb_investigation.md`](usb_investigation.md) | 2026-05-09 | Investigation into the USB gadget (peripheral) and touchscreen (`stmfts`) subsystems, including extcon blindness and role-switching issues. |
+For detailed hardware addresses, register values, and investigative logs, refer to the following specialized knowledgebase sections:
+
+- [**Hardware Analysis & Reverse-Engineering**](hardware_analysis.md): Memory maps, I2C anomalies, component ID matrices, and the SM5703 MFD deep-dive.
+- [**Bootloader & TrustZone Architecture**](bootloader_and_trustzone.md): `lk2nd` shim implementation, SMC jump logs, and the 32-to-64 bit handover mechanics.
+- [**Kernel Mainlining & Driver Porting**](kernel_mainlining.md): DTS porting strategy, custom DRM panel development, WCNSS bring-up, and USB/MUIC role-switching.
 
 ---
-
-*Last updated: 2026-05-15. Total documents: 34 (excluding `index.md` and `timeline.md`).*
-| 36 | [`i2c_map.md`](i2c_map.md) | 2026-05-10 | Live I2C bus mapping (SM5703, MUIC, etc.) verified via `i2cdetect`. |
-| 37 | [`i2c_resolution.md`](i2c_resolution.md) | 2026-05-14 | Resolution of the legacy I2C name-based matching conflict between Fuel Gauge and CCIC. |
+*Last updated: 2026-05-18. Narrative synthesized from 40+ archival research logs.*
