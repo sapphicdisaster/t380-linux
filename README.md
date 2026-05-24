@@ -131,7 +131,6 @@ t380-linux/
 ├── device-APKBUILD               # Alpine package build for device package
 ├── linux-APKBUILD                # Alpine package build for kernel
 ├── deviceinfo                    # postmarketOS device metadata
-├── history.md                    # Chronological milestone log and reverse engineering history
 ├── documentation/                # Technical deep-dives and project narrative
 │   ├── index.md                  # Start here
 │   ├── bootloader_and_trustzone.md
