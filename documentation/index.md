@@ -17,8 +17,6 @@ If you are new to the project, read in this order:
 
 The `eras/` subdirectory contains narrative documents describing each phase of the port in chronological order. They are a good read if you want to understand *why* things are structured the way they are, not just *what* was built.
 
-Raw research logs, session notes, ramoops captures, and historical archives live in the workspace `archive/` directory (not tracked in this repository).
-
 ---
 
 ## Project Eras
@@ -58,6 +56,9 @@ For hardware addresses, register values, driver implementation notes, and invest
 
 - **[Kernel Mainlining & Driver Porting](kernel_mainlining.md)**
   DTS porting strategy, custom DRM panel driver, WCNSS Wi-Fi calibration handshake, USB/MUIC role-switching, pinctrl and storage fixes.
+
+- **[USB-C Power Delivery & S2MM005 Controller](s2mm005_technical_details.md)**
+  I2C 16-bit register protocol, hardware version mapping, reset timings, and firmware flash verification details.
 
 ---
 

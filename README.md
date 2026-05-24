@@ -116,9 +116,7 @@ The `documentation/` directory contains technical deep-dives distilled from 40+ 
 | Bootloader & TrustZone architecture | [`bootloader_and_trustzone.md`](documentation/bootloader_and_trustzone.md) |
 | Hardware analysis & memory map | [`hardware_analysis.md`](documentation/hardware_analysis.md) |
 | Kernel mainlining & driver porting | [`kernel_mainlining.md`](documentation/kernel_mainlining.md) |
-| Chronological research log | [`timeline.md`](documentation/timeline.md) *(in workspace docs)* |
-
-Raw research logs, ramoops captures, and historical boot images live in the `archive/` directory of the development workspace. They are preserved for reference but are not part of this repository.
+| USB-C PD & S2MM005 controller | [`s2mm005_technical_details.md`](documentation/s2mm005_technical_details.md) |
 
 ---
 
@@ -126,17 +124,20 @@ Raw research logs, ramoops captures, and historical boot images live in the `arc
 
 ```
 t380-linux/
+├── LICENSE                       # GPL-2.0 License file
 ├── gta2swifi_pmos_manual.dts     # Active device tree source (primary development file)
 ├── gta2swifi_wcnss_pronto.dtsi   # WCNSS/Wi-Fi device tree include
 ├── pmbootstrap.cfg               # pmbootstrap configuration (edit paths before use)
 ├── device-APKBUILD               # Alpine package build for device package
 ├── linux-APKBUILD                # Alpine package build for kernel
 ├── deviceinfo                    # postmarketOS device metadata
+├── history.md                    # Chronological milestone log and reverse engineering history
 ├── documentation/                # Technical deep-dives and project narrative
 │   ├── index.md                  # Start here
 │   ├── bootloader_and_trustzone.md
 │   ├── hardware_analysis.md
 │   ├── kernel_mainlining.md
+│   ├── s2mm005_technical_details.md # USB-C Power Delivery controller details
 │   └── eras/                     # Per-era narrative docs
 └── scripts/                      # Build and flash scripts
     ├── buildcontrol.sh           # Primary build orchestrator
