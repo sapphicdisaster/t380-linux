@@ -1,6 +1,6 @@
 # Era 4: The Great Shield & System Stabilization (May 2026)
 
-Reaching the kernel was only the beginning. Early userspace sessions were unstable: load averages above 10.0, D-Bus timeouts, PTY deadlocks, and random system freezes that appeared unrelated to each other. Ramoops analysis eventually pointed to a common root cause — the kernel was silently corrupting the Qualcomm Inter-Processor Communication (IPC) stack by treating reserved SMEM memory as general-purpose RAM.
+Reaching the kernel was only the beginning. Early userspace sessions were unstable: load averages above 10.0, D-Bus timeouts, PTY deadlocks, and random system freezes occurred. Ramoops analysis eventually pointed to a common root cause — the kernel was silently corrupting the Qualcomm Inter-Processor Communication (IPC) stack by treating reserved SMEM memory as general-purpose RAM.
 
 ### The Great Shield
 
@@ -22,14 +22,18 @@ The critical mistake was a 5MB `other_ext_region` definition that overlapped wit
 
 ### Peripheral Integration
 
-With the memory architecture stable, the peripheral integration phase began in earnest. Key challenges in this era:
+With the memory architecture stabilized, the peripheral integration phase began in earnest. The bring-up of the primary subsystems was structured around resolving several distinct R&D challenges.
 
-**WCNSS Wi-Fi:** The mainline `wcnss_ctrl` driver has an architectural deadlock with Samsung's WCN3660B firmware — the driver waits for a `CBC_COMPLETE_IND` signal before probing `wcn36xx`, but the Samsung firmware will not emit that signal until `wcn36xx` has already opened its `WLAN_CTRL` SMD channel. The fix inverts the populate/wait order. Additionally, the firmware's NV calibration handshake requires the `CAN_RECEIVE_CALDATA` flag on *all* NV fragments (not just the last), and the Iris RF transceiver needs to stay powered through the entire calibration sequence — a goto-label bug in `wcnss_start()` was powering it off prematurely.
+#### WCNSS Wi-Fi Deadlock
+The mainline `wcnss_ctrl` driver had an architectural deadlock with Samsung's WCN3660B firmware. The driver expected to wait for a `CBC_COMPLETE_IND` signal before populating the `wcn36xx` platform device. However, the Samsung firmware requires `wcn36xx` to open its `WLAN_CTRL` SMD channel before it will complete calibration and emit `CBC_COMPLETE_IND`. The deadlock was resolved by inverting the device population and waiting sequence. Additionally, the firmware handshake requires the `CAN_RECEIVE_CALDATA` flag on all calibration fragments rather than only the final fragment, and the Iris digital RF transceiver power routing was corrected to prevent premature shutdown caused by a goto-label bug in `wcnss_start()`.
 
-**USB Networking:** Frequent interface drops during the rootfs pivot were traced to NetworkManager claiming the `usb0` gadget interface. Resolved with a static NetworkManager unmanaged configuration and MAC address locking to prevent address randomization across reboots.
+#### USB Networking Stability
+Frequent interface drops during the rootfs pivot were traced to NetworkManager attempting to manage the `usb0` gadget interface. This was resolved by implementing a static NetworkManager unmanaged configuration and enforcing MAC address locking to prevent interface randomization during reboots.
 
-**SM5703 MFD:** The Silicon Mitus SM5703 is the tablet's power management hub — charger, fuel gauge, and MUIC in one device. The mainline kernel API had shifted since any prior SM5703 port existed, requiring a full migration of the `power_supply_config` and `fwnode` APIs. The fuel gauge additionally uses little-endian byte ordering for its registers, which is non-standard for I2C power devices and required an explicit `regmap` configuration override.
+#### SM5703 Multi-Function Device Migration
+The Silicon Mitus SM5703 PMIC coordinates charging, fuel gauge, and MUIC functions. Because the mainline APIs had evolved significantly since the vendor driver was written, the subsystem was migrated to the modern `power_supply_config` and `fwnode` interfaces. The fuel gauge registration was patched to override standard I2C big-endian register expectations to support the chip's little-endian registers.
 
-**I2C bit-shift anomaly:** A systematic 1-bit right-shift was observed on all bit-banged I2C buses — writing `0xAA` (10101010b) read back as `0x55` (01010101b). Root-caused to RC rise-time latency on the pull-up resistors: the SDA line hadn't charged to the logic-high threshold before the first bit was sampled. Fixed by increasing `delay-us` in the DTS for all `i2c-gpio` nodes.
+#### I2C GPIO Bus Bit-Shift
+A systematic 1-bit right-shift was observed on all bit-banged I2C buses. Writing the byte `0xAA` (10101010b) returned `0x55` (01010101b). This was root-caused to RC rise-time latency on the pull-up resistors, where the SDA line was sampled before it could reach the logic-high threshold. The issue was resolved by increasing the `delay-us` parameter in the Device Tree to slow down bus transactions and ensure voltage stabilization.
 
 > **Technical reference:** [Hardware Analysis](../hardware_analysis.md) (memory map, I2C anomalies, SM5703 detail), [Kernel Mainlining](../kernel_mainlining.md) (WCNSS, USB, storage fixes)

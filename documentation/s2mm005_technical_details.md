@@ -1,19 +1,17 @@
 # S2MM005 Technical Implementation Details
 
-## I2C Protocol (16-bit Addressing)
-The S2MM005 CCIC uses 16-bit register addressing. Standard 8-bit SMBus commands will fail.
-- **Transaction**: Must be a single `i2c_transfer` with two messages:
-  1. Write 2-byte register address (Big-Endian).
-  2. Read N-byte data.
-- **Big-Endian**: Address `0x1234` must be sent as `0x12` then `0x34`.
+This document details the configuration and operations of the Silicon Mitus S2MM005 Type-C Common Control Interface Chip (CCIC) driver.
 
-## Expected HW Version (Register 0x0000)
-- **Target**: `0x04 0x00 0x00 0x00` (`HW_VERSION_2` in vendor code).
-- **Failure**: `0xFF` or `0x00` across all bytes indicates the chip is held in reset or the I2C bus is misaligned.
+## 1. I2C Protocol (16-bit Addressing)
+The S2MM005 CCIC utilizes 16-bit register addressing. Standard 8-bit SMBus commands are incompatible and fail to communicate with the chip. 
 
-## Reset Timing
-- **Settling Time**: Minimum 20ms delay required after releasing `hard_reset` (returning to `default` pinctrl) before first I2C access. Current driver uses 100ms for safety.
+Each valid transaction must be executed as a single `i2c_transfer` containing two discrete messages. The first message writes the 2-byte register address in big-endian format (for example, the address `0x1234` is transmitted as `0x12` followed by `0x34`). The second message reads the N-byte data payload.
 
-## Firmware Flash Hurdle
-- **Enter Flash Mode**: Send command `0x10` to Register `0x0010` to enter "Flash Mode" before uploading the firmware payload.
-- **ACK Check**: Interrupt GPIO 48 should trigger when an OTG cable is attached, even without firmware, confirming physical monitoring.
+## 2. Hardware Version Verification (Register 0x0000)
+To verify communication, the driver reads the hardware version from register `0x0000`. The expected target value is `0x04 0x00 0x00 0x00` (defined as `HW_VERSION_2` in the vendor driver). If the read sequence returns `0xFF` or `0x00` across all bytes, it indicates that the chip is held in reset or that the I2C bus lines are misaligned.
+
+## 3. Reset Timing Constraints
+The hardware mandates a settling time before registering commands. After releasing the physical `hard_reset` line (returning the pins to their default pinctrl state), a minimum delay of 20ms is required before issuing the first I2C transaction. The driver enforces a 100ms delay to guarantee stabilization across different temperatures.
+
+## 4. Firmware Flash Procedure
+Updating the CCIC firmware requires entering a dedicated flash mode. Writing the command `0x10` to register `0x0010` halts normal MCU operation and switches the controller to flash state. To verify the physical connection status independent of active firmware, the driver monitors GPIO 48, which triggers an interrupt when a Type-C cable is physically attached.

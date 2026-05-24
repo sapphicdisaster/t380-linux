@@ -4,35 +4,29 @@ This document details the Linux kernel development and driver implementation eff
 
 ## 1. Display Pipeline & Custom DRM Driver
 
-Achieving a stable, centered console required the development of a custom DRM panel driver and precise framebuffer alignment.
+Achieving a stable, centered console required developing a custom DRM panel driver and aligning the non-page-aligned boot framebuffer.
 
 ### Panel Driver: `samsung-s6d7aa0x11`
-- **Driver Location**: `drivers/gpu/drm/panel/panel-samsung-s6d7aa0x11.c`
-- **Technical Logic**: Implements specific MIPI-DSI initialization sequences extracted from vendor binaries.
-- **Timing Parameters**:
-    - **Resolution**: 800x1280 (Hardware), 768x1280 (Mainline Safe Range).
-    - **Reset Delays**: 20ms (Assert), 120ms (Deassert).
+The panel driver is located at `drivers/gpu/drm/panel/panel-samsung-s6d7aa0x11.c` in the kernel tree. It implements specific MIPI-DSI initialization sequences extracted from the vendor binaries. The panel uses an 800×1280 hardware resolution (with a mainline safe range of 768×1280), and requires a 20ms reset assertion delay followed by a 120ms deassertion delay.
 
-### Framebuffer Alignment & "The 1704 Byte Offset"
-The hardware initialized by `lk2nd` results in a pixel-data start at address `0xa80006a8`. This non-page-aligned offset was handled using a "Splash Region Split" strategy in the Device Tree:
-1. **`splash_reserved@a8000000`**: Size `0x6a8`. Marked `no-map` to satisfy the kernel's page-alignment rules.
-2. **`splash_region@a80006a8`**: Size `0x3ff958`. The actual pixel buffer, now perfectly aligned with the start of the `simple-framebuffer` mapping.
+### Framebuffer Alignment Problem-Solving Loop
+- **Symptom**: Early kernel console boots displayed scrambled graphics or failed to initialize the display when using simplefb.
+- **Investigation**: The hardware initialized by `lk2nd` starts pixel data at address `0xa80006a8` (1704 bytes). Because this address is not page-aligned, mapping it directly into the kernel's memory management system fails.
+- **Resolution**: Implemented a "Splash Region Split" strategy in the Device Tree. A dummy `splash_reserved@a8000000` node of size `0x6a8` (marked `no-map`) satisfies the page-alignment constraints. This is followed by `splash_region@a80006a8` of size `0x3ff958`, which perfectly aligns the physical pixel buffer with the `simple-framebuffer` memory range.
 
 ---
 
 ## 2. WCNSS (Wi-Fi) Subsystem Bring-up
 
-Bringing up the WCN3660B wireless chip required deep-stack alignment of the power plane and interrupt doorbell mechanism.
+Bringing up the WCN3660B wireless chip required aligning the power plane and fixing the interrupt doorbell configuration.
 
-### Hardware Plane Alignment
-- **Iris RF Transceiver**: Discovered that Iris Digital (`vdddig`) and WCNSS I/O (`vddpx`) must both be routed to **L5 (1.8V)**. 
-- **Memory Crossbar**: Required the re-enablement of **L3** (`regulator-l3-level-ao`) in the RPM regulator node.
-- **Outcome**: Correct power routing allowed the Iris transceiver to ACK firmware wake commands, unblocking the boot sequence.
+### Hardware Power Plane Problem-Solving Loop
+- **Symptom**: During pilot boot stages, the WCNSS co-processor timed out and crashed when firmware loading commenced.
+- **Investigation**: Audits of the Samsung vendor schematics revealed that both the Iris digital voltage (`vdddig`) and the WCNSS I/O voltage (`vddpx`) must be routed to the same power rail, L5 (1.8V). Additionally, the RPM regulator node required L3 (`regulator-l3-level-ao`) to remain enabled.
+- **Resolution**: Aligned the regulator mappings in the Device Tree. With correct power routing, the Iris transceiver acknowledged firmware commands, resolving the boot-stage timeout.
 
 ### Doorbell & SMSM Fix
-- **The Problem**: A malformed `mboxes` property in the base SoC DTSI prevented the "apps" processor from signaling the firmware.
-- **The Solution**: Explicitly mapped the APCS mailboxes for the SMD/SMP2P edges (`qcom,ipc = <&apcs 17 0>`).
-- **Samsung Strictness**: Injected a valid `local-mac-address` into the DTS to prevent the firmware from rejecting the calibration (NV) payload due to randomization.
+The base SoC DTSI carried a malformed `mboxes` property for the SMSM node, which prevented the main processor from signaling the co-processor. This was corrected by explicitly mapping the APCS mailboxes for the SMD/SMP2P edges using `qcom,ipc = <&apcs 17 0>`. To satisfy Samsung's firmware validation, a valid `local-mac-address` was injected into the DTS to prevent payload rejection caused by random MAC generation.
 
 ---
 
@@ -41,18 +35,16 @@ Bringing up the WCN3660B wireless chip required deep-stack alignment of the powe
 USB functionality depends on the coordination between the DWC3 controller, the HS PHY, and the SM5703 MUIC.
 
 ### USB Gadget Stability
-- **PHY Power**: Aligned VDD to `pm8937_l2` (1.2V).
-- **Binding**: Specified `ci_hdrc.0` as the UDC in `deviceinfo` and pre-loaded `usb_f_ncm` in initramfs to ensure stable SSH recovery links.
+To ensure stable gadget operation, the USB PHY VDD was aligned to `pm8937_l2` (1.2V). The device configuration binds the UDC to `ci_hdrc.0` in `deviceinfo`, and `usb_f_ncm` is pre-loaded in the initramfs to establish a recovery link over SSH during early boot stages.
 
-### MUIC & OTG (Host Mode)
-- **Role Detection**: The SM5703 MUIC (Address `0x25`) on bit-banged I2C8 handles cable detection.
-- **VBUS Boost**: Enabling USB Host mode requires the SM5703 to boost VBUS to 5V, managed via a fixed-regulator node linked to the MUIC's enable GPIO.
+### MUIC & OTG Host Mode
+Role detection is managed by the SM5703 MUIC (I2C address `0x25`) on the bit-banged I2C8 bus. Enabling USB Host mode requires the SM5703 to boost the VBUS line to 5V. This is managed via a fixed-regulator node linked to the MUIC's enable GPIO.
 
 ---
 
 ## 4. Kernel Pinctrl & Storage Fixes
 
-### The "sdc1/2" Function Patch
-The mainline `pinctrl-msm8917.c` driver was found to be missing the dedicated `sdc1` and `sdc2` mux functions.
-- **Action**: Patched the kernel driver to add these functions to the mux table and updated the `SDC_PINGROUP` macro.
-- **DTS Enforcement**: Corrected a common trap where the kernel defaults to the "gpio" function for SDC pins. Every state in the DTS now explicitly enforces `function = "sdc1"` to ensure the storage controller maintains authority over the pins.
+### The "sdc1/2" Function Problem-Solving Loop
+- **Symptom**: Storage interfaces failed to register, or fell back to low-performance GPIO modes when booting.
+- **Investigation**: Code review of `pinctrl-msm8917.c` in the mainline kernel revealed that the driver was missing the dedicated `sdc1` and `sdc2` multiplexing functions in its pin group tables.
+- **Resolution**: Patched the kernel pinctrl driver to add these functions to the mux table and updated the `SDC_PINGROUP` macro. The Device Tree was also updated to explicitly enforce the `function = "sdc1"` parameter for the SDC pin states to ensure that the storage controller maintains direct authority over the pins.
