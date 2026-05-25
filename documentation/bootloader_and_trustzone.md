@@ -2,15 +2,11 @@
 
 This document details the reverse-engineering of the SM-T380 boot chain, focusing on the Secure Boot (SBOOT) bypass and the 32-to-64 bit TrustZone handover.
 
-## 1. The SBOOT "Shim" Bypass
+## 1. Single-Stage Boot Architecture (`lk2nd_v0id`)
 
-Samsung's SBOOT performs a cryptographic validation and magic-bit signature check on the Device Tree Blob (DTB) before execution. Modifying the DTB directly triggers an immediate boot failure. To satisfy SBOOT while booting a mainline-compatible system, a two-stage bootloader architecture was implemented.
+Samsung's SBOOT performs a cryptographic validation and magic-bit signature check on the Device Tree Blob (DTB) before execution. The device uses a specialized single-stage bootloader, `lk2nd_v0id`.
 
-### Stage 1: Minimal lk2nd (The Shim)
-Stage 1 is a minimal Android `boot.img` containing the original stock firmware DTBs in a Multi-DTB QCDT table. SBOOT verifies these original signatures, allowing the initial execution. The primary role of Stage 1 is to satisfy the bootloader chain of trust and immediately transition to Stage 2.
-
-### Stage 2: Full lk2nd (The Payload)
-Stage 2 is packed directly as the ramdisk of Stage 1. It utilizes a monolithic custom DTB bundled inside the binary (`LK2ND_BUNDLE_DTB`). Executing with unprivileged authority, this stage initializes the primary hardware components and prepares the system environment for the Linux kernel.
+This image is flashed directly to the `boot` partition and contains the original stock firmware DTBs bundled in a Multi-DTB QCDT table. SBOOT verifies these original "golden signatures", allowing `lk2nd` to execute. Once running, `lk2nd` operates with unprivileged authority to initialize the primary hardware components, establish a standard Fastboot interface, and prepare the system environment for the mainline Linux kernel.
 
 ---
 
@@ -54,11 +50,13 @@ Solid color bands are written directly to the physical splash framebuffer (`0xa8
 ### Critical Handover Findings
 Two main constraints were identified and resolved during this phase:
 - **Device Tree Node Integrity**: A system reboot (the "Red Barrier") occurred because `libfdt` failed to find a `/memory` node in the Device Tree. This was fixed by having `lk2nd` autonomously create the missing `/memory` and `/chosen` nodes prior to the handover.
-- **Unaligned Access Risks**: Calling standard C functions (like the diagnostic `pixel_marker`) with the MMU disabled proved hazardous due to potential unaligned stack accesses and cache-maintenance traps.
+- **Cache Consistency (The "Magenta Barrier")**: While loading the kernel via USB (`fastboot boot`) worked perfectly, loading from eMMC storage crashed during the final jump (the screen turned Magenta, but never progressed). We hypothesized that the kernel and tags data moved into position by `lk2nd` remained stuck in the L1/L2 caches and were invisible to the 64-bit CPU state after the SCM jump. This was resolved by adding explicit `arch_clean_invalidate_cache_range` flush commands for the Kernel (32MB) and Tags (2MB) immediately before the SCM jump.
 
 ---
 
-## 4. TrustZone SCM Handover Log
+## 4. TrustZone SCM Handover Interpretation
+
+The final `ramoops` and visual trace logs confirmed the successful transition:
 
 ```text
 [lk2nd] DT_MEM_CREATED: Success
@@ -68,3 +66,10 @@ Two main constraints were identified and resolved during this phase:
 [lk2nd] SMC_JUMP_START (Executing scm_call2)
 [64-bit Stub] Block rendered (Handover Stable)
 ```
+
+**Interpretation of Data & Subsequent Boot:**
+- `DT_MEM_CREATED` and `DT_CHOSEN_CREATED` confirm the "Red Barrier" was successfully bypassed autonomously.
+- `CACHE_CLEAN_DONE` proves that our explicit cache flushes for the kernel and tags succeeded, breaking the "Magenta Barrier".
+- The final `Block rendered (Handover Stable)` log indicates the 64-bit jump executed flawlessly. 
+
+Following this sequence, the XPU constraints were satisfied, `lk2nd` dropped out of memory, and execution was successfully handed over to the mainline PostmarketOS Linux kernel booted directly from the device's eMMC storage.
