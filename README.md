@@ -59,9 +59,9 @@ The tablet boots via a **single-stage `lk2nd_void` image** flashed to the `boot`
 
 1. Samsung's SBOOT verifies the boot image using a Multi-DTB QCDT table that contains the original stock firmware DTBs ("Golden signatures"). The check passes.
 2. `lk2nd` intercepts control, providing a standard Fastboot interface.
-3. `lk2nd` loads `extlinux.conf` from the `userdata` partition and boots our **custom monolithic DTS** (`gta2swifi_pmos_manual.dts`), bypassing SBOOT's strict DTB verification entirely.
+3. `lk2nd` reads `extlinux.conf` from the `userdata` partition and boots our **custom monolithic DTS** (`gta2swifi_pmos_manual.dts`) and kernel from the `system` partition, bypassing SBOOT's strict DTB verification entirely.
 
-The postmarketOS root filesystem lives on the `userdata` partition. The `system` partition is unused.
+Because `lk2nd` occupies the physical `boot` partition, the postmarketOS kernel boot image is flashed to the `system` partition (following the `fastboot-bootpart` convention). The root filesystem lives on the `userdata` partition.
 
 > The two-stage "shim" architecture documented in the project history was a development tool used to iterate on the DTS while determining exactly what SBOOT accepted. It is retired; the single-stage approach above is the current and final boot flow.
 
