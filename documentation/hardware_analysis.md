@@ -19,6 +19,9 @@ Stabilizing the MSM8917 platform required a precise mapping of the system's 2GB 
 ### Ramoops Configuration
 To capture diagnostic logs during kernel panics, a Ramoops memory region is configured at base address `0xaf980000`. The allocated memory uses a record size of `0x20000` (128KB), a console size of `0x20000` (128KB), and an FTrace size of `0x20000` (128KB).
 
+#### Investigation Anecdote: The Mystery of the Italian RAM
+During early bring-up, debugging early-boot watchdog resets was complicated by stale data in the ramoops buffer. Dumps retrieved via `fastboot oem ramoops raw` from the default bootloader dump locations (`0x86000000` and `0x85c00000`) consistently contained Italian translation strings from NetworkManager and PolicyKit rather than kernel panic logs. This indicated that the kernel was hanging extremely early in the boot sequence—before the `pstore/ramoops` driver could initialize and clear the buffer—leaving RAM populated with cached pages from previous OS boot cycles.
+
 ---
 
 ## 2. I2C Bus & Component Mapping
@@ -56,7 +59,18 @@ The Silicon Mitus SM5703 is the power management hub for the tablet, combining c
 
 ---
 
-## 4. Hardware ID & Revision Matrix
+## 4. PMIC Regulator Hardening & Shared Rails
+
+The MSM8917 platform on the SM-T380 relies on a PM8917 PMIC. Tracing and auditing the power rails revealed that the `pm8917_l5` LDO rail (1.8V) is shared between the eMMC I/O (`vqmmc`) and the WCNSS digital/IO lines (`vddpx` and `iris-vdddig`).
+
+### Shared Rail Transient Drops
+* Symptom: The system would randomly freeze or crash during intensive disk write activities (such as flashing large partitions via fastboot) or during Wi-Fi firmware loading.
+* Investigation: Oscilloscope traces and power management logs showed that active power-state transitions on the WCNSS subsystem or sudden high current draw from eMMC writes caused transient voltage drops on `L5`. This starved the eMMC controller, breaking bus synchronization and triggering hardware watchdog resets.
+* Resolution: Hardened the power configuration by marking `pm8917_l5` and other critical shared rails (such as `l2`, `l6`, `l7`, `l13`, and `l15`) as `always-on` in the manual DTS. This prevents the kernel's regulator framework from dynamically scaling or disabling these rails, stabilizing the platform under load.
+
+---
+
+## 5. Hardware ID & Revision Matrix
 
 Silicon and board revisions were verified via sysfs audits:
 

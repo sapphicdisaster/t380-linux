@@ -58,7 +58,10 @@ For hardware addresses, register values, driver implementation notes, and invest
   DTS porting strategy, custom DRM panel driver, WCNSS Wi-Fi calibration handshake, USB/MUIC role-switching, pinctrl and storage fixes.
 
 - **[USB-C Power Delivery & S2MM005 Controller](s2mm005_technical_details.md)**
-  I2C 16-bit register protocol, hardware version mapping, reset timings, and firmware flash verification details.
+  I2C 16-bit register protocol, hardware version mapping, reset timings, firmware flash verification details, and outstanding firmware extraction blocker.
+
+- **[Technical Roadmap](roadmap.md)**
+  Outstanding engineering items and future work: `lk2nd_void` upstreaming/permanence and unresolved bootloader-level issues.
 
 ---
 

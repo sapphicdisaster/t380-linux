@@ -48,6 +48,8 @@ Getting Linux running on this tablet required solving several interlocking probl
 
 **Every peripheral had a quirk.** The WCNSS Wi-Fi calibration handshake has a protocol deadlock in the mainline driver that required patching. The SM5703 fuel gauge uses little-endian byte ordering (atypical for I2C power devices). The bit-banged I2C buses had a systematic 1-bit right-shift caused by RC rise-time latency. The display framebuffer starts at a non-page-aligned offset (`0xa80006a8`) requiring a split reservation strategy.
 
+*Responsible disclosure: during the course of this project I was watching a lot of Wuxia (Chinese martial arts fantasy). Certain variables, memory regions, and conceptual components (such as "The Great Shield" or "The Golden Core") are named accordingly ;)*
+
 ---
 
 ## Boot Architecture

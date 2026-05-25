@@ -10,9 +10,9 @@ Achieving a stable, centered console required developing a custom DRM panel driv
 The panel driver is located at `drivers/gpu/drm/panel/panel-samsung-s6d7aa0x11.c` in the kernel tree. It implements specific MIPI-DSI initialization sequences extracted from the vendor binaries. The panel uses an 800×1280 hardware resolution (with a mainline safe range of 768×1280), and requires a 20ms reset assertion delay followed by a 120ms deassertion delay.
 
 ### Framebuffer Alignment Problem-Solving Loop
-- **Symptom**: Early kernel console boots displayed scrambled graphics or failed to initialize the display when using simplefb.
-- **Investigation**: The hardware initialized by `lk2nd` starts pixel data at address `0xa80006a8` (1704 bytes). Because this address is not page-aligned, mapping it directly into the kernel's memory management system fails.
-- **Resolution**: Implemented a "Splash Region Split" strategy in the Device Tree. A dummy `splash_reserved@a8000000` node of size `0x6a8` (marked `no-map`) satisfies the page-alignment constraints. This is followed by `splash_region@a80006a8` of size `0x3ff958`, which perfectly aligns the physical pixel buffer with the `simple-framebuffer` memory range.
+* Symptom: Early kernel console boots displayed scrambled graphics, frozen bootloader text, or failed to initialize the display when handing over to `simplefb`/`simpledrm`.
+* Investigation: Ramoops logs revealed `memremap attempted on mixed range 0x00000000a80006a8`. The continuous splash framebuffer initialized by `lk2nd` starts pixel data at physical address `0xa80006a8` (a 1704-byte offset from `0xa8000000`). Because this address falls within the first page of the reserved memory region (which is marked `no-map` to protect the SBOOT watchdog and initialization headers), the kernel's memory management subsystem detected conflicting page attributes (cacheable RAM vs. `no-map` I/O) on the same page boundary, rejecting the mapping.
+* Resolution: Implemented a page-aligned "Splash Region Split" strategy in the Device Tree. We expanded the non-mappable `splash_reserved@a8000000` node to cover the entire first 4KB page (`size = <0x1000>`, marked `no-map`), shielding the critical headers and resolving page-attribute conflicts. The mappable `splash_region` was shifted to the page boundary at `0xa8001000` (`size = <0x3ff000>`). This allowed `simplefb` to map the framebuffer cleanly, while the display alignment was restored by forcing a hardware-level geometry offset in the userspace configuration.
 
 ---
 
