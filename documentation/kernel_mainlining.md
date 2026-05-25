@@ -25,26 +25,33 @@ Bringing up the WCN3660B wireless chip required aligning the power plane and fix
 - **Investigation**: Audits of the Samsung vendor schematics revealed that both the Iris digital voltage (`vdddig`) and the WCNSS I/O voltage (`vddpx`) must be routed to the same power rail, L5 (1.8V). Additionally, the RPM regulator node required L3 (`regulator-l3-level-ao`) to remain enabled.
 - **Resolution**: Aligned the regulator mappings in the Device Tree. With correct power routing, the Iris transceiver acknowledged firmware commands, resolving the boot-stage timeout.
 
-### Doorbell & SMSM Fix
-The base SoC DTSI carried a malformed `mboxes` property for the SMSM node, which prevented the main processor from signaling the co-processor. This was corrected by explicitly mapping the APCS mailboxes for the SMD/SMP2P edges using `qcom,ipc = <&apcs 17 0>`. To satisfy Samsung's firmware validation, a valid `local-mac-address` was injected into the DTS to prevent payload rejection caused by random MAC generation.
+### Doorbell, SMSM, and NV Payload Validation
+The base SoC DTSI carried a malformed `mboxes` property for the SMSM node, which prevented the main processor from signaling the co-processor. This was corrected by explicitly mapping the APCS mailboxes for the SMD/SMP2P edges. 
+
+However, even with the doorbell ringing, the firmware rejected the NV Push payload (Request 55) and triggered a watchdog crash.
+- **Symptom**: WCNSS crash during NV Push (Request 55).
+- **Investigation**: Logs revealed the mainline `wcn36xx` driver was generating a randomized "Locally Administered" MAC address. Samsung's WCNSS firmware is notoriously strict and refuses to acknowledge a calibration payload containing a randomized MAC OUI. The mainline driver lacks the proprietary parser for the Samsung dictionary file.
+- **Resolution**: Injected a valid, non-randomized `local-mac-address` into the Device Tree `&wcnss` node. This overrides the driver's randomized fallback, allowing the firmware to recognize the valid OUI, acknowledge Request 55, and successfully initialize the `wlan0` interface.
 
 ---
 
-## 3. USB Connectivity & Role Switching
+## 3. USB Connectivity
 
 USB functionality depends on the coordination between the DWC3 controller, the HS PHY, and the SM5703 MUIC.
 
 ### USB Gadget Stability
 To ensure stable gadget operation, the USB PHY VDD was aligned to `pm8937_l2` (1.2V). The device configuration binds the UDC to `ci_hdrc.0` in `deviceinfo`, and `usb_f_ncm` is pre-loaded in the initramfs to establish a recovery link over SSH during early boot stages.
 
-### MUIC & OTG Host Mode
-Role detection is managed by the SM5703 MUIC (I2C address `0x25`) on the bit-banged I2C8 bus. Enabling USB Host mode requires the SM5703 to boost the VBUS line to 5V. This is managed via a fixed-regulator node linked to the MUIC's enable GPIO.
-
 ---
 
-## 4. Kernel Pinctrl & Storage Fixes
+## 4. Kernel Pinctrl & Subsystem Fixes
 
 ### The "sdc1/2" Function Problem-Solving Loop
 - **Symptom**: Storage interfaces failed to register, or fell back to low-performance GPIO modes when booting.
 - **Investigation**: Code review of `pinctrl-msm8917.c` in the mainline kernel revealed that the driver was missing the dedicated `sdc1` and `sdc2` multiplexing functions in its pin group tables.
 - **Resolution**: Patched the kernel pinctrl driver to add these functions to the mux table and updated the `SDC_PINGROUP` macro. The Device Tree was also updated to explicitly enforce the `function = "sdc1"` parameter for the SDC pin states to ensure that the storage controller maintains direct authority over the pins.
+
+### STM FingerTip Touchscreen Pinctrl & Power
+- **Symptom**: The `stmfts` touchscreen driver failed to probe with a `-110` (ETIMEDOUT) error, remaining unresponsive on the I2C bus.
+- **Investigation**: The hardware I2C pins were missing proper pinctrl muxing. Furthermore, the `tsp_io` (VDD) and `tsp_avdd` (AVDD) regulators were conflicting because they shared a single pinctrl node, and the kernel was disabling them mid-boot due to delayed driver initialization.
+- **Resolution**: Separated the regulator GPIOs into distinct pinctrl nodes (`tsp_vreg_io_default` and `tsp_vreg_avdd_default`) and explicitly marked them `regulator-always-on` in the DTS. Added explicit I2C pinctrl links for the bus. This stabilized power delivery and enabled successful I2C communication with the touchscreen.
