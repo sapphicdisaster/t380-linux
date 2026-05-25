@@ -3,6 +3,7 @@
 **Device codename:** `gta2swifi` | **SoC:** Qualcomm MSM8917 (Snapdragon 425) | **Target OS:** postmarketOS (mainline Linux)
 
 > Boot images are too large for GitHub and are hosted externally.
+> The external download folder (on Mega.nz) contains the rootfs, kernel, and the required `lk2nd_v0id.img` bootloader.
 > [Download pre-built images here](#) *(link will be active on first public release)*
 
 ---
@@ -92,9 +93,16 @@ The build pipeline uses **`buildcontrol.sh`**, a task-based orchestrator around 
 
 ### Flash
 
-```bash
-./scripts/flash_all.sh
-```
+1. **Bootloader Installation (One-time step):**
+   Boot the tablet into Samsung Download Mode (Power + Vol Down + Home) and flash the `lk2nd_v0id` bootloader image to the `BOOT` partition using Heimdall (or Odin on Windows):
+   ```bash
+   heimdall flash --BOOT images/lk2nd_v0id.img
+   ```
+2. **OS Installation:**
+   Once `lk2nd` is installed, reboot the device. It will automatically enter Fastboot mode. Then run:
+   ```bash
+   ./scripts/flash_all.sh
+   ```
 
 **Partition layout:**
 | Partition | Contents |
