@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-# build-lk2nd-v0id.sh
+# build_lk2nd_void.sh
 # Automates rebuilding lk2nd-v0id and assembling the standalone image for gta2swifi.
 
 echo "--- Building lk2nd-v0id ---"
