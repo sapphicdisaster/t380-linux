@@ -10,7 +10,8 @@
 
 ## What this is
 
-This repository contains the device tree source, kernel configuration fragments, build scripts, and porting documentation for a mainline Linux port to the **Samsung Galaxy Tab A 8.0 (2017)**. The goal: give a perfectly functional 2015 tablet a second life running a real, up-to-date Linux kernel instead of its abandoned Android 9 installation.
+This repository contains the device tree source, kernel configuration fragments, build scripts, and porting documentation for a mainline Linux port to the **Samsung Galaxy Tab A 8.0 (2017)**. The goal: give a perfectly functional 2017 tablet a second life running a real, up-to-date Linux kernel instead of its abandoned Android 9 installation.
+
 
 While the Qualcomm Snapdragon 425 (MSM8917) enjoys community mainline support via the `msm89x7-mainline` project, the platform is heavily fragmented. There were no upstream device trees for the SM-T380, and near-match devices (like Samsung phones of the same era) were wired fundamentally differently. The SM-T380 features a unique USB-C Power Delivery controller instead of micro-USB, different PMIC routing, a Wi-Fi-only non-modem configuration, and different RAM/GPU geometries. Every working subsystem documented here had to be reverse-engineered from first principles using only Samsung's vendor kernel source drops and empirical testing.
 
