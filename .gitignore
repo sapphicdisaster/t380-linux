@@ -9,3 +9,7 @@ __pycache__/
 
 # Temporary build artifacts
 temp_preprocessed.dts
+
+# Local publishing preparation logs (not for public repo)
+PUBLISHING_PREP_LOG.md
+
