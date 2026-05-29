@@ -4,7 +4,8 @@
 
 > Boot images are too large for GitHub and are hosted externally.
 > The external download folder (on Mega.nz) contains the rootfs, kernel, and the required `lk2nd_v0id.img` bootloader.
-> [Download pre-built images here](#) *(link will be active on first public release)*
+> [Download pre-built images here](https://mega.nz/folder/PJZB1RRb#4KolJbYV037NeViuyYVgPA)
+
 
 ---
 
