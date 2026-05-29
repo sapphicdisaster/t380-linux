@@ -1,4 +1,4 @@
-# S2MM005 Technical Implementation Details
+# Technical Deep-Dive: S2MM005 USB-C PD Controller
 
 This document details the configuration and operations of the Silicon Mitus S2MM005 Type-C Common Control Interface Chip (CCIC) driver.
 
@@ -20,7 +20,7 @@ Updating the CCIC firmware requires entering a dedicated flash mode. Writing the
 
 ## 5. Outstanding R&D Challenge
 
-The driver structure and hardware communication protocol are verified. The remaining integration blocker is firmware extraction. Solving this is part of an ongoing side project to fully mainline the S2MM005 for postmarketOS. Community input is welcome.
+The driver structure and hardware communication protocol are verified. The remaining integration blocker is firmware extraction. Contributions to the firmware extraction effort are tracked in the project repository.
 
 ### CCIC Firmware Binary Extraction
 * Symptom: Verifying the CCIC flashing routine requires extracting the official Silicon Mitus firmware binaries from the Samsung stock ROM package (`AP_T380DXS4CUD3_...tar.md5`).

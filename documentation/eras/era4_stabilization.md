@@ -8,17 +8,7 @@ The MSM8917's 2GB physical memory space contains a large block of addresses that
 
 The critical mistake was a 5MB `other_ext_region` definition that overlapped with `smem@86300000` — the core Qualcomm shared memory region used by every IPC driver. Once the overlap was corrected, the hardware mailbox states stabilized and system performance immediately recovered.
 
-"The Great Shield" refers to the final memory reservation architecture:
-
-| Region | Address Range | Purpose |
-|---|---|---|
-| System RAM | `0x80000000–0x859fffff` | Linux kernel + userspace |
-| Danger Zone A | `0x85a00000–0x86300000` | TrustZone / SBOOT reserved (`no-map`) |
-| SMEM Hole | `0x86300000–0x86400000` | Qualcomm IPC shared memory |
-| Danger Zone B | `0x86400000–0x93000000` | TZ / peripherals (`no-map`) |
-| Modem Shared | `0x93000000–0x99000000` | Modem firmware RAM (`no-map`) |
-| The Great Shield | `0x99000000–0xaf980000` | Bulk hardware reservation (`no-map`) |
-| Ramoops | `0xaf980000–0xaf9fffff` | Kernel panic / console logs |
+"The Great Shield" refers to the final memory reservation architecture. For the full physical address mapping of the Danger Zones, SMEM holes, and Ramoops blocks, see the memory map table in [hardware_analysis.md](../hardware_analysis.md).
 
 ### Peripheral Integration
 

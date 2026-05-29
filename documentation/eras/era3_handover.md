@@ -2,7 +2,7 @@
 
 With a working bootloader, the challenge shifted to the architectural transition itself: `lk2nd` runs as 32-bit ARM, but the mainline Linux kernel runs as 64-bit AArch64. The handover is performed via a Secure Monitor Call (`SMC ID 0x32000012`), which asks TrustZone to jump to the kernel entry point at a given physical address.
 
-This handover was initially plagued by silent resets — the device would power-cycle with no ramoops output, no serial logs, nothing. The core problem: the MSM8917's TrustZone implementation uses Memory Protection Units (XPUs) to block execution of code or parameter access from the bootloader's own memory region (`0x8F6xxxxx`). The kernel was never being reached because the SCM call parameters were being placed in blocked memory.
+This handover was initially plagued by silent resets — the device would power-cycle with no ramoops output, no serial logs, nothing. The core problem: the MSM8917's TrustZone implementation uses Memory Protection Units (XPUs) to block execution of code or parameter access from the bootloader's own memory region (`0x8F600000`–`0x8F6FFFFF`). The kernel was never being reached because the SCM call parameters were being placed in blocked memory.
 
 ### The Pixel Marker System
 

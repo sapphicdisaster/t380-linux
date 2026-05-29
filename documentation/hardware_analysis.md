@@ -26,15 +26,18 @@ During early bring-up, debugging early-boot watchdog resets was complicated by s
 
 ## 2. I2C Bus & Component Mapping
 
-The SM-T380 utilizes a mix of hardware QUP controllers and bit-banged GPIO buses.
+The SM-T380 utilises a mix of hardware Qualcomm Universal Peripheral (QUP) controllers and bit-banged GPIO buses.
 
 ### Hardware Busses (QUP BLSP)
 - **I2C1 (`78b6000`)**: Kept unused and internal.
-- **I2C2 (`78b7000`)**: Configured as the primary peripheral bus. It connects the STMFTS touchscreen at address `0x49` (GPIO 10 for SDA, GPIO 11 for SCL) and the SM5703 fuel gauge at address `0x71`.
-- **I2C3 (`78b8000`)**: Configured for the LIS2HH12 accelerometer at address `0x1e`.
+- **I2C2 (`78b7000`)**: Configured for the SM5703 fuel gauge at address `0x71`.
+- **I2C3 (`78b8000`)**: Configured as the primary peripheral bus. It connects the STMFTS touchscreen at address `0x49`.
+- **I2C4 (`78b9000`)**: Configured for the S2MM005 USB-C Power Delivery controller at address `0x33`.
 
 ### Bit-Banged Busses (i2c-gpio)
 - **I2C8**: Utilizes GPIO 16 (SDA) and GPIO 17 (SCL) to map the SM5703 MUIC interface at address `0x25`.
+- **I2C12**: Utilizes GPIO 18 (SDA) and GPIO 19 (SCL) to map the SM5703 Multi-Function Device (MFD) at address `0x49`, which hosts the charger subnode.
+- **I2C22**: Utilizes GPIO 20 (SDA) and GPIO 21 (SCL) to map the LIS2HH12 accelerometer at address `0x1d`.
 
 ### I2C Anomalies Problem-Solving Loops
 
@@ -53,9 +56,10 @@ The SM-T380 utilizes a mix of hardware QUP controllers and bit-banged GPIO buses
 ## 3. SM5703 Multi-Function Device (MFD)
 
 The Silicon Mitus SM5703 is the power management hub for the tablet, combining charger, fuel gauge, and MUIC functions.
-- **Charger**: Accessible at I2C address `0x33` on Bus 4 and managed via `sm5703-charger`.
-- **Fuel Gauge**: Located at address `0x71` and requires Little Endian parsing.
-- **MUIC**: Located at address `0x25`. It is responsible for cable detection and USB OTG/Peripheral role switching. Its interrupt is mapped to GPIO 28, and it utilizes an `extcon` link to signal state updates to the `ci_hdrc` USB controller.
+- **MFD (Main)**: Located at address `0x49` on bit-banged `i2c_12` (GPIO 18/19). This device node serves as the parent for the regulator and charger subnodes.
+- **Charger**: Managed as a subnode of the MFD device via `sm5703-charger`. The S2MM005 Type-C Common Control Interface Chip (CCIC), which occupies address `0x33` on `blsp1_i2c4`, is a separate device documented in [s2mm005_pd_controller.md](s2mm005_pd_controller.md).
+- **Fuel Gauge**: Located at address `0x71` on `blsp1_i2c2` and requires Little Endian parsing.
+- **MUIC**: Located at address `0x25` on `i2c_8`. It is responsible for cable detection and USB OTG/Peripheral role switching. Its interrupt is mapped to GPIO 28, and it utilizes an `extcon` link to signal state updates to the `ci_hdrc` USB controller.
 
 ---
 

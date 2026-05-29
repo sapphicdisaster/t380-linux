@@ -26,7 +26,7 @@ The handover relies on the SMC ID `0x32000012` (SIP Command). The arguments and 
 |---|---|
 | `x0` | SMC ID (`0x32000012`) |
 | `x1` | Argument Count / Type |
-| `x2` | Physical Address of Parameter Block (`0x80001000`) |
+| `x2` | Physical Address of Parameter Block (`0x80055000` via `.bss`) |
 | `elr` | Kernel Entry Point (`0x80000000`) |
 
 ---
@@ -50,7 +50,7 @@ Solid color bands are written directly to the physical splash framebuffer (`0xa8
 ### Critical Handover Findings
 Two main constraints were identified and resolved during this phase:
 - **Device Tree Node Integrity**: A system reboot (the "Red Barrier") occurred because `libfdt` failed to find a `/memory` node in the Device Tree. This was fixed by having `lk2nd` autonomously create the missing `/memory` and `/chosen` nodes prior to the handover.
-- **Cache Consistency (The "Magenta Barrier")**: While loading the kernel via USB (`fastboot boot`) worked perfectly, loading from eMMC storage crashed during the final jump (the screen turned Magenta, but never progressed). We hypothesized that the kernel and tags data moved into position by `lk2nd` remained stuck in the L1/L2 caches and were invisible to the 64-bit CPU state after the SCM jump. This was resolved by adding explicit `arch_clean_invalidate_cache_range` flush commands for the Kernel (32MB) and Tags (2MB) immediately before the SCM jump.
+- **Cache Consistency (The "Magenta Barrier")**: While loading the kernel via USB (`fastboot boot`) worked perfectly, loading from eMMC storage crashed during the final jump (the screen turned Magenta, but never progressed). The hypothesis was that the kernel and tags data moved into position by `lk2nd` remained stuck in the L1/L2 caches and were invisible to the 64-bit CPU state after the SCM jump. This was resolved by adding explicit `arch_clean_invalidate_cache_range` flush commands for the Kernel (32MB) and Tags (2MB) immediately before the SCM jump.
 
 ---
 

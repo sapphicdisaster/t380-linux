@@ -1,6 +1,6 @@
 # SM-T380 Porting Journey: Documentation Hub
 
-This document chronicles the reverse-engineering and mainlining effort for the Samsung Galaxy Tab A 8.0 (2017), a device powered by the Qualcomm MSM8917 SoC. The project represents a fundamental transition from a heavily restricted, vendor-locked Android environment to a fully functional postmarketOS installation running a modern mainline Linux kernel. Navigating this path required more than simple driver porting; it necessitated a deep-stack investigation into the device's silicon-level behaviour — from bypassing the rigid constraints of Samsung's Secure Boot (SBOOT) to reverse-engineering the proprietary TrustZone handover mechanisms that govern the transition from 32-bit bootloaders to 64-bit kernels.
+This document chronicles the reverse-engineering and mainlining effort for the Samsung Galaxy Tab A 8.0 (2017), a device powered by the Qualcomm MSM8917 SoC. The project represented a fundamental transition from a heavily restricted, vendor-locked Android environment to a fully functional postmarketOS installation running a modern mainline Linux kernel. Navigating this path required more than simple driver porting; it necessitated a deep-stack investigation into the device's silicon-level behaviour — from bypassing the rigid constraints of Samsung's Secure Boot (SBOOT) to reverse-engineering the proprietary TrustZone handover mechanisms that govern the transition from 32-bit bootloaders to 64-bit kernels.
 
 > **Device:** Samsung Galaxy Tab A 8.0 (2017) — `gta2swifi` / SM-T380
 > **SoC:** Qualcomm MSM8917 (Snapdragon 425)
@@ -57,11 +57,14 @@ For hardware addresses, register values, driver implementation notes, and invest
 - **[Kernel Mainlining & Driver Porting](kernel_mainlining.md)**
   DTS porting strategy, custom DRM panel driver, WCNSS Wi-Fi calibration handshake, USB/MUIC role-switching, pinctrl and storage fixes.
 
-- **[USB-C Power Delivery & S2MM005 Controller](s2mm005_technical_details.md)**
+- **[USB-C Power Delivery & S2MM005 Controller](s2mm005_pd_controller.md)**
   I2C 16-bit register protocol, hardware version mapping, reset timings, firmware flash verification details, and outstanding firmware extraction blocker.
 
 - **[Technical Roadmap](roadmap.md)**
   Outstanding engineering items and future work: `lk2nd_void` upstreaming/permanence and unresolved bootloader-level issues.
+
+- **[Glossary](glossary.md)**
+  Definitions for all acronyms and technical terms used across this documentation.
 
 ---
 

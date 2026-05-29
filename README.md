@@ -45,11 +45,11 @@ Getting Linux running on this tablet required solving several interlocking probl
 
 **The 32→64-bit TrustZone handover** from `lk2nd` (32-bit ARM) to the Linux kernel (AArch64) is governed by a Secure Monitor Call (`0x32000012`) whose parameters must be relocated to standard HLOS memory before the call is issued — the MSM8917's TrustZone Memory Protection Units block execution from the bootloader's own memory range. Debugging this required implementing a bare-metal "Pixel Marker" trace system that writes colour bands directly to the physical framebuffer, since no serial port is available during the transition.
 
-**The memory layout** is a minefield. The MSM8917 has a large block of RAM (`0x85a00000–0xaf980000`) that must be carefully carved into TrustZone regions, IPC shared memory holes, modem firmware space, and ramoops — all marked `no-map` in the device tree. Getting this wrong results in silent corruption of the Qualcomm IPC stack and system-wide deadlocks.
+**The memory layout** is a minefield. The MSM8917 has a large block of RAM (`0x85A00000–0xAF980000`) that must be carefully carved into TrustZone regions, IPC shared memory holes, modem firmware space, and ramoops — all marked `no-map` in the device tree. Getting this wrong results in silent corruption of the Qualcomm IPC stack and system-wide deadlocks.
 
-**Every peripheral had a quirk.** The WCNSS Wi-Fi calibration handshake has a protocol deadlock in the mainline driver that required patching. The SM5703 fuel gauge uses little-endian byte ordering (atypical for I2C power devices). The bit-banged I2C buses had a systematic 1-bit right-shift caused by RC rise-time latency. The display framebuffer starts at a non-page-aligned offset (`0xa80006a8`) requiring a split reservation strategy.
+**Every peripheral had a quirk.** The WCNSS Wi-Fi calibration handshake has a protocol deadlock in the mainline driver that required patching. The SM5703 fuel gauge uses little-endian byte ordering (atypical for I2C power devices). The bit-banged I2C buses had a systematic 1-bit right-shift caused by RC rise-time latency. The display framebuffer starts at a non-page-aligned offset (`0xA80006A8`) requiring a split reservation strategy.
 
-*Responsible disclosure: during the course of this project I was watching a lot of Wuxia (Chinese martial arts fantasy). Certain variables, memory regions, and conceptual components (such as "The Great Shield" or "The Golden Core") are named accordingly ;)*
+*Responsible disclosure: this port was developed during an extended Wuxia (Chinese martial arts fantasy) phase. Certain variables, memory regions, and conceptual components — such as "The Great Shield" or "The Golden Core" — are named accordingly.*
 
 ---
 
@@ -126,7 +126,7 @@ The `documentation/` directory contains technical deep-dives distilled from 40+ 
 | Bootloader & TrustZone architecture | [`bootloader_and_trustzone.md`](documentation/bootloader_and_trustzone.md) |
 | Hardware analysis & memory map | [`hardware_analysis.md`](documentation/hardware_analysis.md) |
 | Kernel mainlining & driver porting | [`kernel_mainlining.md`](documentation/kernel_mainlining.md) |
-| USB-C PD & S2MM005 controller | [`s2mm005_technical_details.md`](documentation/s2mm005_technical_details.md) |
+| USB-C PD & S2MM005 controller | [`s2mm005_pd_controller.md`](documentation/s2mm005_pd_controller.md) |
 
 ---
 
