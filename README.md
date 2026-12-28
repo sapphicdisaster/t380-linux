@@ -29,7 +29,7 @@ For the full technical story, start with the **[documentation index](documentati
 | Touchscreen | ✅ Working | STMFTS — required Samsung-specific protocol port |
 | Hardware Buttons | ✅ Working | Power, Vol+/− mapped via `gpio-keys` |
 | USB Networking | ✅ Working | MAC-locked for stable SSH |
-| Wi-Fi | ✅ Working | WCN3660B via WCNSS — required deep calibration handshake work |
+| Wi-Fi | ✅ Working | WCN3660B via WCNSS — required deep calibration handshake work. [Troubleshoot intermittent connectivity](documentation/wifi_beacon_loss.md) |
 | Bluetooth | ✅ Working | Staged platform population to satisfy Samsung firmware ordering |
 | Power Management | ✅ Working | SM5703 MFD: charger, fuel gauge, MUIC all probing |
 | Auto-rotation | ✅ Working | Accelerometer-driven userspace service (`aut0rotate`) |
