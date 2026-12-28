@@ -33,7 +33,7 @@ For the full technical story, start with the **[documentation index](documentati
 | Bluetooth | ✅ Working | Staged platform population to satisfy Samsung firmware ordering |
 | Power Management | ✅ Working | SM5703 MFD: charger, fuel gauge, MUIC all probing |
 | Auto-rotation | ✅ Working | Accelerometer-driven userspace service (`aut0rotate`) |
-| Audio | 🔧 In Progress | ASoC/ALSA DTS bindings drafted, not yet verified, need to confirm pipewire integration and 3.5mm port access |
+| Audio | 🔧 In Progress | ASoC/ALSA DTS bindings drafted, not yet verified, need to confirm pipewire integration and 3.5mm port access. [SM-T380 routing notes and reference profile](documentation/audio/README.md) |
 | USB Host (OTG) | 🔧 In Progress | MUIC role-switching implemented, VBUS boost pending |
 | S2MM005 (USB-C PD) | 🔧 In Progress | Firmware loads; final verify step failing (I2C bus anomaly suspected) |
 
